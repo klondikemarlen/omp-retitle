@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1
+
+### Changed
+
+- Completing a turn in a manually named session no longer scans the conversation to prepare a title.
+
 ## 0.22.0
 
 ### Changed
