@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.2
+
+### Changed
+
+- Weekly title analytics no longer keeps old request details in memory while assembling the report. History and usage totals are unchanged.
+
 ## 0.22.1
 
 ### Changed
