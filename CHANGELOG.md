@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+### Changed
+
+- Rebuilding a todo list no longer forces a title refresh. Changed tickets still update automatically; use `/retitle` to refresh a title on demand.
+
 ## 0.21.2
 
 ### Fixed

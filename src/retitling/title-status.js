@@ -95,14 +95,8 @@ function describeTitleState(sessionManager, sessionState) {
     ownership = "No owner yet"
   }
 
-  if (generationPending && sessionState?.replanRequested) {
-    return `${ownership} · Refreshing now; another refresh is queued after the replan`
-  }
   if (generationPending) {
     return `${ownership} · Refreshing now`
-  }
-  if (sessionState?.replanRequested) {
-    return `${ownership} · Will refresh after the current turn`
   }
   if (!sessionState?.lastGenerationOutcome) {
     return `${ownership} · No refresh since this session opened`
@@ -191,7 +185,7 @@ function describeSessionLifecycle(sessionManager, sessionState) {
   if (hasPendingTitleRequest(sessionManager)) generation = "pending"
 
   return [
-    `Title observer: ${observer}; generation: ${generation}; replan pending: ${sessionState.replanRequested}`,
+    `Title observer: ${observer}; generation: ${generation}`,
     `Last generation outcome: ${sessionState.lastGenerationOutcome?.message ?? "No generation attempt in this process"}`,
     `Accepted title: ${sessionState.acceptedTitle?.title ?? "(none cached in this process)"}`,
     `Repair eligibility: ${getTitleRepairBlocker(sessionManager, sessionState) ?? "ready"}`,

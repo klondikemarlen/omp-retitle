@@ -55,7 +55,6 @@ export async function handleCompletedAgentRun(event, extensionContext, options) 
   const refreshReason = getAutomaticRefreshReason(sessionState, taskChanged)
   if (refreshReason) {
     sessionState.hasGeneratedTitle = false
-    sessionState.replanRequested = false
     if (canAutomaticallyRetitle(sessionManager)) {
       await generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, refreshReason)
     }
@@ -63,13 +62,6 @@ export async function handleCompletedAgentRun(event, extensionContext, options) 
   }
 
   await restoreAcceptedTitle(sessionManager, sessionState, "settled-repair")
-}
-
-export function requestReplanRefresh(event, extensionContext) {
-  if (event.toolName !== "todo" || event.isError || event.details?.op !== "init") return
-
-  const sessionState = getOrCreateSessionState(extensionContext?.sessionManager)
-  if (sessionState) sessionState.replanRequested = true
 }
 
 export function startRetitleSession(extensionContext) {
@@ -130,7 +122,6 @@ async function generateSessionTitle(titleContext, taskIdentity, extensionContext
 }
 
 function getAutomaticRefreshReason(sessionState, taskChanged) {
-  if (sessionState.replanRequested) return "replan"
   if (!taskChanged && sessionState.lastGenerationOutcome?.status === "declined") return undefined
   if (!sessionState.hasGeneratedTitle) return "first-task"
   if (taskChanged) return "task"
@@ -148,7 +139,6 @@ function getOrCreateSessionState(sessionManager) {
     sessionId: sessionManager.getSessionId?.(),
     branchRevision: 0,
     hasGeneratedTitle: false,
-    replanRequested: false,
     taskIdentity: undefined,
     extensionContext: undefined,
     acceptedTitle: undefined,
@@ -179,7 +169,6 @@ function updateSessionContext(sessionState, sessionManager, extensionContext) {
 function resetSessionState(sessionState, sessionManager) {
   sessionState.sessionId = sessionManager.getSessionId?.()
   sessionState.hasGeneratedTitle = false
-  sessionState.replanRequested = false
   sessionState.taskIdentity = undefined
   sessionState.acceptedTitle = undefined
   sessionState.lastRepairOutcome = "No repair attempt in this session"

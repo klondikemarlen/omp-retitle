@@ -4,7 +4,6 @@ import {
   getRetitleStatus,
   handleCompletedAgentRun,
   handleSessionCompaction,
-  requestReplanRefresh,
   resetBranchRetitling,
   resetSessionRetitling,
   retitleSession,
@@ -23,7 +22,6 @@ function registerSessionEvents(pi, options) {
   pi.on("agent_end", (event, extensionContext) => {
     return handleCompletedAgentRun(event, extensionContext, options)
   })
-  pi.on("tool_result", requestReplanRefresh)
   pi.on("session_compact", (event, extensionContext) => {
     return handleSessionCompaction(event, extensionContext, options)
   })
