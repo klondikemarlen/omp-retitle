@@ -131,6 +131,7 @@ async function generateSessionTitle(titleContext, taskIdentity, extensionContext
 
 function getAutomaticRefreshReason(sessionState, taskChanged) {
   if (sessionState.replanRequested) return "replan"
+  if (!taskChanged && sessionState.lastGenerationOutcome?.status === "declined") return undefined
   if (!sessionState.hasGeneratedTitle) return "first-task"
   if (taskChanged) return "task"
 

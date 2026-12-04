@@ -6,7 +6,7 @@ import { test } from "node:test"
 
 import registerRetitleExtension from "../../src/extension.js"
 import { createTitleAnalytics, describeTitleAnalytics } from "../../src/omp/title-analytics.js"
-import { createAccountingSession, getDefaultTitlePolicy, retitleWithDefaultPolicy } from "../support/retitle-harness.js"
+import { createAccountingSession, createExtensionHarness, getDefaultTitlePolicy, retitleWithDefaultPolicy } from "../support/retitle-harness.js"
 
 function createAnalyticsFixture(t) {
   const directory = mkdtempSync(join(tmpdir(), "retitle-analytics-integration-"))
@@ -110,6 +110,53 @@ test("when a ticket supplies a readable subject, record generation without a mod
   assert.match(report, /1 request across 1 session/)
   assert.match(report, /Model calls: 0 reported/)
   assert.match(report, /Model: not reported/)
+})
+
+test("when the host declines a title, leave the automatic title alone without warning or retrying the same task", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  await sessionManager.setSessionName("Import invoices", "auto")
+  let attempts = 0
+  const harness = createExtensionHarness((_input, _ctx, _pi, _policy, _signal, _usage, onNativeReason) => {
+    attempts++
+    onNativeReason("model-returned-none")
+    return null
+  })
+  const context = harness.createContext(sessionManager)
+
+  // Act
+  await harness.handlers.get("agent_end")({}, context)
+  await harness.handlers.get("agent_end")({}, context)
+  await harness.commands.get("retitle").handler("status", context)
+
+  // Assert
+  assert.equal(attempts, 1)
+  assert.equal(sessionManager.getSessionName(), "Import invoices")
+  assert.equal(harness.notifications.length, 1)
+  const [[status, severity]] = harness.notifications
+  assert.equal(severity, "info")
+  assert.match(status, /model declined/i)
+  assert.doesNotMatch(status, /worker|outage/i)
+})
+
+test("when a command receives an explicit decline, count it separately from unknown failures", async (t) => {
+  // Arrange
+  const analytics = createAnalyticsFixture(t)
+  const sessionManager = createAccountingSession()
+
+  // Act
+  await retitleWithDefaultPolicy({}, { sessionManager }, {
+    createAnalytics: analytics.createAnalytics,
+    generateTitle: (_input, _ctx, _pi, _policy, _signal, _usage, onNativeReason) => {
+      onNativeReason("model-returned-none")
+      return null
+    },
+  })
+
+  // Assert
+  const report = describeTitleAnalytics({ directory: analytics.directory })
+  assert.match(report, /1 declined/)
+  assert.match(report, /model-returned-none/)
 })
 
 test("when the host returns no title, correlate the warning and status with the stored request", async (t) => {

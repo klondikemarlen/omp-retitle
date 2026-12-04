@@ -85,6 +85,10 @@ export async function generateAndCommitTitle(titleContext, extensionContext, ses
       return recordOutcome(sessionState, sessionManager, request, "unavailable", `Title generation unavailable: ${failure}. Existing title preserved.`)
     }
 
+    if (request.failureKind === "host-no-title" && request.nativeReason === "model-returned-none") {
+      return recordOutcome(sessionState, sessionManager, request, "declined", "The model declined to suggest a title. No title change.")
+    }
+
     let title = formatSessionTitle(description, titleContext, titlePolicy.format)
     if (!title) {
       failure ??= "Title formatting produced no usable title"
@@ -160,7 +164,10 @@ async function requestDescription(titleContext, extensionContext, options, title
         titlePolicy,
         signal,
         (message) => request.analytics.onUsage(message),
-        (reason) => request.analytics.onNativeReason?.(reason),
+        (reason) => {
+          request.nativeReason = reason
+          request.analytics.onNativeReason?.(reason)
+        },
       )
     })
     .then((description) => {

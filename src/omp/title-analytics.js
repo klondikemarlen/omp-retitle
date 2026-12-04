@@ -10,7 +10,7 @@ const processLogName = `requests-${process.pid}-${randomUUID()}.jsonl`
 const tokenFields = ["input", "output", "cacheRead", "cacheWrite", "totalTokens", "reasoningTokens"]
 const costFields = ["input", "output", "cacheRead", "cacheWrite", "total"]
 const reasons = new Set(["first-task", "task", "replan", "session_compact", "command"])
-const outcomes = new Set(["updated", "unchanged", "fallback", "unavailable", "stale", "error"])
+const outcomes = new Set(["updated", "unchanged", "declined", "fallback", "unavailable", "stale", "error"])
 const staleReasons = new Set([
   "newer-request",
   "branch-changed",
@@ -219,7 +219,7 @@ function describeTokens(attempts, field) {
 
 function describeOutcomes(requests) {
   const labels = {
-    updated: "updated", unchanged: "unchanged", fallback: "fallback",
+    updated: "updated", unchanged: "unchanged", declined: "declined", fallback: "fallback",
     unavailable: "unavailable", stale: "superseded", error: "failed",
     incomplete: "unfinished", unknown: "unknown",
   }
