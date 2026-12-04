@@ -43,6 +43,8 @@ Otherwise OMP generates a short description from the original request, recent cl
 
 Automatic generation follows the first completed agent run, a successful `todo init` replan, or a change of task. Compaction behavior depends on the [installed version](/CHANGELOG.md). Ordinary follow-ups with an accepted title and unchanged task identity do not call the title model again. If an attempt produced neither a model title nor a grounded fallback, the next completed turn can retry; there is no background retry loop. A different no-ticket goal can be introduced through a replan or refreshed explicitly with `/retitle`.
 
+An explicit model decline is not a generation outage. The title stays unchanged, automatic retitling stays quiet for the same task, and `/retitle status` explains the decision. You can still try `/retitle` on demand.
+
 OMP can still generate its own initial/replan titles. If a native auto write replaces a current plugin title, the plugin restores its accepted title without another model call when the current session/branch/context snapshot is still safe. If conversation progress defers that immediate repair, the next same-task completed turn refreshes the snapshot and repairs the overwritten title. Task, branch, session, newer-request, and manual-ownership safeguards remain in place. No global settings are changed.
 
 No plugin-manager feature flags are required. OMP may still write

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.2
+
+### Fixed
+
+- When OMP reports that the model declined to suggest a title, keep the title unchanged without an outage warning. `/retitle status` explains the decision and analytics counts it as a decline.
+
 ## 0.21.1
 
 ### Fixed
