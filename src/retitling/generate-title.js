@@ -10,6 +10,8 @@ import { getConversationLeafId, getTaskIdentity } from "./session-identity.js"
 // Requests can outlive a lifecycle subscription, so their ownership has its own store.
 const pendingRequests = new WeakMap()
 const GENERATION_TIMEOUT_MS = 30_000
+// Automatic events share OMP's 30-second handler budget with setup and cleanup.
+const AUTOMATIC_GENERATION_TIMEOUT_MS = 25_000
 const NO_ANALYTICS = Object.freeze({ onUsage() {}, finish() {} })
 const staleReasonMessages = {
   "newer-request": "a newer request took ownership",
@@ -59,7 +61,8 @@ export async function generateAndCommitTitle(titleContext, extensionContext, ses
     let source = "ticket subject"
     let failure
     if (titlePolicy.custom || !description) {
-      const generated = await requestDescription(titleContext, extensionContext, options, titlePolicy, request)
+      const timeoutMs = options.generationTimeoutMs ?? (reason === "command" ? GENERATION_TIMEOUT_MS : AUTOMATIC_GENERATION_TIMEOUT_MS)
+      const generated = await requestDescription(titleContext, extensionContext, options, titlePolicy, request, timeoutMs)
       description = generated.description
       failure = generated.failure
       request.failureKind = generated.failureKind
@@ -76,6 +79,10 @@ export async function generateAndCommitTitle(titleContext, extensionContext, ses
     const staleReason = getRequestStaleReason(sessionManager, request)
     if (staleReason) {
       return recordStaleOutcome(sessionState, sessionManager, request, staleReason, "Title not applied")
+    }
+
+    if (reason !== "command" && request.failureKind === "timeout" && sessionManager.getSessionName?.()) {
+      return recordOutcome(sessionState, sessionManager, request, "unavailable", `Title generation unavailable: ${failure}. Existing title preserved.`)
     }
 
     let title = formatSessionTitle(description, titleContext, titlePolicy.format)
@@ -120,7 +127,7 @@ export async function generateAndCommitTitle(titleContext, extensionContext, ses
   }
 }
 
-async function requestDescription(titleContext, extensionContext, options, titlePolicy, request) {
+async function requestDescription(titleContext, extensionContext, options, titlePolicy, request, timeoutMs) {
   const generateTitle = options.generateTitle ?? generateTitleWithOmp
   const signal = request.controller.signal
   const interrupted = Promise.withResolvers()
@@ -137,7 +144,7 @@ async function requestDescription(titleContext, extensionContext, options, title
       timedOut = true
       request.controller.abort(new Error("Title generation timed out"))
     },
-    options.generationTimeoutMs ?? GENERATION_TIMEOUT_MS,
+    timeoutMs,
   )
 
   // Recent hosts cancel inference; older hosts ignore the signal. Race the wait

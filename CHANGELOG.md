@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.1
+
+### Fixed
+
+- Automatic retitling now stops waiting before OMP's 30-second event timeout and keeps an existing title if inference times out. `/retitle` still allows 30 seconds.
+
 ## 0.21.0
 
 ### Changed
