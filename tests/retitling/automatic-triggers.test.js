@@ -39,7 +39,7 @@ test("when the active ticket changes, retitle on the next completed agent run", 
   assert.match(sessionManager.getSessionName(), /#42/)
 })
 
-test("when todo init succeeds, retitle once at the next agent end", async () => {
+test("when todo init replans the same task, keep the accepted title without another model call", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
   let generations = 0
@@ -48,7 +48,7 @@ test("when todo init succeeds, retitle once at the next agent end", async () => 
   await harness.handlers.get("agent_end")({}, ctx)
 
   // Act
-  harness.handlers.get("tool_result")({
+  harness.handlers.get("tool_result")?.({
     toolName: "todo",
     isError: false,
     details: { op: "init" },
@@ -57,8 +57,8 @@ test("when todo init succeeds, retitle once at the next agent end", async () => 
   await harness.handlers.get("agent_end")({}, ctx)
 
   // Assert
-  assert.equal(generations, 2)
-  assert.equal(sessionManager.getSessionName(), "Plan task 2 — accounting")
+  assert.equal(generations, 1)
+  assert.equal(sessionManager.getSessionName(), "Plan task 1 — accounting")
 })
 
 test("when compaction keeps the known task, skip generation and keep explicit refreshes", async () => {
@@ -71,13 +71,6 @@ test("when compaction keeps the known task, skip generation and keep explicit re
   const compactionId = sessionManager.appendCompaction("Continue the accounting import", undefined, sessionManager.getLeafId(), 400)
   const compactionEntry = sessionManager.getEntry(compactionId)
   const entriesBeforeCompaction = sessionManager.getEntries().slice()
-  harness.handlers.get("tool_result")({
-    toolName: "todo",
-    isError: false,
-    details: {
-      op: "init",
-    },
-  }, ctx)
 
   // Act
   await harness.handlers.get("session_compact")({
@@ -91,11 +84,10 @@ test("when compaction keeps the known task, skip generation and keep explicit re
   // Assert
   assert.equal(generationsAfterCompaction, 1)
   assert.deepEqual(entriesAfterCompaction, entriesBeforeCompaction)
-  assert.equal(generations, 3)
+  assert.equal(generations, 2)
   const titleChanges = sessionManager.getEntries().filter((entry) => entry.type === "title_change")
   assert.deepEqual(titleChanges.map((entry) => entry.trigger), [
     "omp-retitle:first-task",
-    "omp-retitle:replan",
     "omp-retitle:command",
   ])
 })
@@ -200,7 +192,7 @@ test("when a changed-task compact request fails, do not restore the old task and
   ])
 })
 
-test("when a ticket supplies a subject, retain it across replans without a model call", async () => {
+test("when a ticket supplies a subject, retain it across followups without a model call", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
   sessionManager.appendMessage({ role: "user", content: "ACC-43: Fix transaction matching. Acknowledge with ready.", timestamp: 1 })
@@ -214,7 +206,6 @@ test("when a ticket supplies a subject, retain it across replans without a model
 
   // Act
   sessionManager.appendMessage({ role: "user", content: "For ACC-43, initialize the investigation plan", timestamp: 2 })
-  harness.handlers.get("tool_result")({ toolName: "todo", isError: false, details: { op: "init" } }, ctx)
   await harness.handlers.get("agent_end")({}, ctx)
 
   // Assert
