@@ -149,7 +149,7 @@ function validRecord(record) {
   return record.type === "usage" && record.usage && typeof record.usage === "object"
 }
 
-function readRequests(directory) {
+function readRequests(directory, windowStart, windowEnd) {
   const requests = new Map()
   const issues = { malformed: 0, unreadable: 0, orphaned: 0 }
   let files
@@ -182,6 +182,16 @@ function readRequests(directory) {
         continue
       }
       let request = requests.get(record.requestId)
+      // A null entry remembers an excluded start, including for retries in later files.
+      if (request === null) continue
+      if (record.type === "start" && !request?.start) {
+        const timestamp = Date.parse(record.timestamp)
+        if (timestamp < windowStart || timestamp >= windowEnd) {
+          requests.set(record.requestId, null)
+          continue
+        }
+      }
+
       if (!request) {
         request = { usage: [] }
         requests.set(record.requestId, request)
@@ -195,15 +205,17 @@ function readRequests(directory) {
           stopReason: stopReasons.has(record.stopReason) ? record.stopReason : "unknown",
           visibleText: visibleTextShapes.has(record.visibleText) ? record.visibleText : "unknown",
           usage: numericFields(record.usage, tokenFields),
-          estimatedCost: numericFields(record.estimatedCost, costFields),
         })
       }
     }
   }
+  const inWindow = []
   for (const request of requests.values()) {
-    if (!request.start) issues.orphaned++
+    if (request === null) continue
+    if (request.start) inWindow.push(request)
+    else issues.orphaned++
   }
-  return { requests: [...requests.values()].filter((request) => request.start), issues }
+  return { requests: inWindow, issues }
 }
 
 function countLabel(count, singular, plural = `${singular}s`) {
@@ -323,22 +335,19 @@ export function describeTitleAnalytics({ days = 7, directory } = {}) {
   if (!Number.isInteger(days) || days < 1) {
     return "omp-retitle analytics: days must be a positive integer."
   }
-  let data
-  try {
-    data = readRequests(directory ?? defaultDirectory())
-  } catch {
-    return "omp-retitle analytics unavailable: local storage could not be read."
-  }
   const today = new Date().toISOString().slice(0, 10)
   const end = Date.parse(today) + dayMs
   const start = end - days * dayMs
   if (!Number.isFinite(new Date(start).getTime())) {
     return "omp-retitle analytics: requested UTC date range is out of bounds."
   }
-  const requests = data.requests.filter((request) => {
-    const timestamp = Date.parse(request.start.timestamp)
-    return timestamp >= start && timestamp < end
-  })
+  let data
+  try {
+    data = readRequests(directory ?? defaultDirectory(), start, end)
+  } catch {
+    return "omp-retitle analytics unavailable: local storage could not be read."
+  }
+  const { requests } = data
   const lines = [`Title analytics — last ${countLabel(days, "day")} (UTC)`]
   if (!requests.length) {
     lines.push(

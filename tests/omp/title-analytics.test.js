@@ -485,6 +485,39 @@ test("when usage arrives after midnight, use the request start day for attributi
   assert.match(twoDayReport, /Latest host no-title request:/)
 })
 
+test("when callbacks precede their starts in another file, count only requests first started in the window", (t) => {
+  // Arrange
+  const directory = temporaryStore(t)
+  const current = "00000000-0000-4000-8000-000000000001"
+  const expired = "00000000-0000-4000-8000-000000000002"
+  const now = new Date().toISOString()
+  function writeRecords(file, rows) {
+    const lines = rows.map((row) => JSON.stringify({ schema: 1, timestamp: now, ...row }))
+    writeFileSync(join(directory, file), lines.join("\n"))
+  }
+  writeRecords("a-callbacks.jsonl", [
+    { type: "usage", requestId: current, usage: { totalTokens: 17 } },
+    { type: "finish", requestId: current, status: "updated", modelRequested: true },
+    { type: "usage", requestId: expired, usage: { totalTokens: 300 } },
+  ])
+  writeRecords("b-starts.jsonl", [
+    { type: "start", requestId: expired, reason: "command", timestamp: "2000-01-01T00:00:00Z" },
+    { type: "start", requestId: current, reason: "command" },
+    { type: "start", requestId: expired, reason: "command" },
+    { type: "usage", requestId: expired, usage: { totalTokens: 400 } },
+  ])
+
+  // Act
+  const report = describeTitleAnalytics({ directory })
+
+  // Assert
+  assert.match(report, /1 request across 0 sessions/)
+  assert.match(report, /Titles: 1 updated/)
+  assert.match(report, /Model calls: 1 reported/)
+  assert.match(report, /Tokens: 17 total/)
+  assert.doesNotMatch(report, /Storage warning/)
+})
+
 test("when storage fails, warn without exposing errors or breaking generation consumers", (t) => {
   // Arrange
   const root = temporaryStore(t)
