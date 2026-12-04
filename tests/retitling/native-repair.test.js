@@ -23,7 +23,7 @@ test("when OMP writes a native auto title, restore the accepted title without ge
   assert.equal(generations, 1)
 })
 
-test("when a manual title replaces an accepted auto title, preserve user ownership", async () => {
+test("when a manual title replaces an accepted auto title, skip title history scans on completed turns", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
   let generations = 0
@@ -31,11 +31,22 @@ test("when a manual title replaces an accepted auto title, preserve user ownersh
   const ctx = harness.createContext(sessionManager)
   await harness.handlers.get("agent_end")({}, ctx)
 
-  // Act
   await sessionManager.setSessionName("User title", "user")
+  sessionManager.appendMessage({ role: "user", content: "Now work on ACC-42", timestamp: 1 })
+  const branch = sessionManager.getBranch()
+  let historyReads = 0
+  const readHistory = () => {
+    historyReads++
+    return branch
+  }
+  sessionManager.getBranch = readHistory
+  sessionManager.getEntries = readHistory
+
+  // Act
   await harness.handlers.get("agent_end")({}, ctx)
 
   // Assert
+  assert.equal(historyReads, 0)
   assert.equal(sessionManager.getSessionName(), "User title")
   assert.equal(generations, 1)
 })

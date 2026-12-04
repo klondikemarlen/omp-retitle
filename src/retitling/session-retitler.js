@@ -38,10 +38,12 @@ export async function handleSessionCompaction(event, extensionContext, options) 
 
 export async function handleCompletedAgentRun(event, extensionContext, options) {
   const sessionManager = extensionContext?.sessionManager
-  const sessionState = getOrCreateSessionState(sessionManager)
-  const titleContext = buildSessionTitleContext(event, extensionContext)
-  if (!sessionState || !titleContext) return
+  if (!sessionManager || !canAutomaticallyRetitle(sessionManager)) return
 
+  const titleContext = buildSessionTitleContext(event, extensionContext)
+  if (!titleContext) return
+
+  const sessionState = getOrCreateSessionState(sessionManager)
   updateSessionContext(sessionState, sessionManager, extensionContext)
   const taskIdentity = getTaskIdentity(titleContext)
   const taskChanged = sessionState.taskIdentity !== taskIdentity
@@ -55,9 +57,7 @@ export async function handleCompletedAgentRun(event, extensionContext, options) 
   const refreshReason = getAutomaticRefreshReason(sessionState, taskChanged)
   if (refreshReason) {
     sessionState.hasGeneratedTitle = false
-    if (canAutomaticallyRetitle(sessionManager)) {
-      await generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, refreshReason)
-    }
+    await generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, refreshReason)
     return
   }
 
