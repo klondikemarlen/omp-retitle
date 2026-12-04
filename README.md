@@ -4,7 +4,7 @@ Intelligent OMP session title management over time.
 
 ## What it does
 
-- Generates after the first completed agent run, explicit replans, and active repository/ticket changes.
+- Generates after the first completed agent run and when the active task changes.
 - Builds title context from the working-directory name, ticket/PR references, original user request, recent user context, and compaction history.
 - Uses OMP's existing session-title generator and configured title-model route.
 - Keeps a grounded title when inference is unavailable, with a 30-second wait limit and visible failure diagnostics.
@@ -41,7 +41,7 @@ plugin uses that grounded subject directly. The same ticket retains its latest
 readable subject across incidental replans, without a model call. Raw Python/JSON tracker containers and checkout paths followed by a head revision are review metadata, not explicit subjects; they do not replace an earlier readable subject or bypass description generation.
 Otherwise OMP generates a short description from the original request, recent clarifications, and compaction history. Automatic retitling waits up to 25 seconds and preserves an existing title on timeout; `/retitle` allows 30 seconds. When generation fails or returns nothing, the default policy retains an accepted same-task title or uses an original-request excerpt of at most 120 characters when no ticket is selected. An excerpt is not a model summary: `/retitle` and status identify it as a fallback. Bare links, structured data, and simple acknowledgements are not excerpt candidates. A ticket without a readable subject never inherits another task's description.
 
-Automatic generation follows the first completed agent run, a successful `todo init` replan, or a change of task. Compaction behavior depends on the [installed version](/CHANGELOG.md). Ordinary follow-ups with an accepted title and unchanged task identity do not call the title model again. If an attempt produced neither a model title nor a grounded fallback, the next completed turn can retry; there is no background retry loop. A different no-ticket goal can be introduced through a replan or refreshed explicitly with `/retitle`.
+Rebuilding a checklist with `todo init` does not request a new title. If the active ticket changes, the next completed turn can still pick it up. For a new goal in the same session without a new ticket, use `/retitle` to force a refresh. If generation fails without a usable fallback, the next completed turn can retry; there is no background retry loop.
 
 An explicit model decline is not a generation outage. The title stays unchanged, automatic retitling stays quiet for the same task, and `/retitle status` explains the decision. You can still try `/retitle` on demand.
 
