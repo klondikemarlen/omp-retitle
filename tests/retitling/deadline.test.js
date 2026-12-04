@@ -42,3 +42,42 @@ test("when inference finishes after ten seconds, accept its still-current title"
   assert.equal(result.title, "Reconcile invoice imports — accounting")
   assert.equal(result.aborted, false)
 })
+
+test("when automatic inference hangs, the completed-turn handler preserves the title before the host times out", () => {
+  // Arrange
+  const harnessUrl = new URL("../support/retitle-harness.js", import.meta.url).href
+
+  // Act
+  const child = spawnSync(process.execPath, ["--eval", `
+    const { createAccountingSession, createExtensionHarness } = await import(${JSON.stringify(harnessUrl)});
+    const sessionManager = createAccountingSession();
+    await sessionManager.setSessionName("Existing import title", "auto");
+    const generation = Promise.withResolvers();
+    const harness = createExtensionHarness(() => generation.promise);
+    const context = harness.createContext(sessionManager);
+    const timers = new Map();
+    globalThis.setTimeout = (callback, delay) => {
+      timers.set(callback, delay);
+      return callback;
+    };
+    globalThis.clearTimeout = callback => timers.delete(callback);
+    const handler = harness.handlers.get("agent_end")({}, context);
+    await Promise.resolve();
+    for (const [callback, delay] of timers) {
+      if (delay < 30_000) callback();
+    }
+    // A still-pending handler loses to the host deadline.
+    const hostDeadline = new Promise(resolve => setImmediate(() => resolve("host timeout")));
+    const result = await Promise.race([handler.then(() => "completed"), hostDeadline]);
+    generation.resolve("Late replacement");
+    await new Promise(resolve => setImmediate(resolve));
+    console.log(JSON.stringify({ result, notifications: harness.notifications, title: sessionManager.getSessionName() }));
+  `], { encoding: "utf8", timeout: 5000 })
+
+  // Assert
+  assert.equal(child.status, 0, child.stderr || child.error?.message)
+  const { result, notifications, title } = JSON.parse(child.stdout)
+  assert.equal(result, "completed")
+  assert.match(notifications[0][0], /timed out/i)
+  assert.equal(title, "Existing import title")
+})
