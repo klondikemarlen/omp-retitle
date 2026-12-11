@@ -4,7 +4,7 @@ Intelligent OMP session title management over time.
 
 ## What it does
 
-- Generates after the first completed agent run and when the active task changes.
+- In automatic mode (the default), generates after the first completed agent run and when the active task changes.
 - Builds title context from the working-directory name, ticket/PR references, original user request, recent user context, and compaction history.
 - Uses OMP's existing session-title generator and configured title-model route.
 - Keeps a grounded title when inference is unavailable, with a 30-second wait limit and visible failure diagnostics.
@@ -50,6 +50,19 @@ OMP can still generate its own initial/replan titles. If a native auto write rep
 No plugin-manager feature flags are required. OMP may still write
 `"enabledFeatures": null` in its plugin lockfile; that means "use default
 features" and is expected.
+
+## Stop background title-model calls
+
+Choose **Settings → Plugins → omp-retitle** and turn automatic retitling off, or run `/retitle mode manual`. In manual-only mode the plugin makes **no automatic title-model requests**, including on compaction. `/retitle` still requests a title when you ask; `/retitle status` and `/retitle analytics` remain read-only. This does not disable OMP's own title generator or change its model. To see which models actually reported usage, use `/retitle analytics`.
+
+From a shell with the default installation:
+
+```sh
+~/.omp/plugins/node_modules/.bin/omp-retitle mode manual
+~/.omp/plugins/node_modules/.bin/omp-retitle mode
+```
+
+Use `mode automatic` to resume. All three controls use OMP's `automaticRetitling` plugin setting. Run them in the same profile and project; a project override can mask a profile change. Use `/retitle mode` in an open session to read the effective setting after a change elsewhere, or start a fresh process. Older plugin versions must restart after upgrading; they cannot honor the new preference.
 
 ## Title prompt customization
 
