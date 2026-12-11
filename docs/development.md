@@ -43,7 +43,7 @@ MARLENS_TEST_ALIGNMENT_BASE=origin/main \
 
 ## Fresh-process smoke scenarios
 
-Tests do not prove that the installed OMP binary exposes the required internal API. Exercise an actual process before release. For local-source QA, `omp --no-extensions -e ./index.js` loads only this extension and avoids a duplicate installed command. Use a disposable session and do not alter normal model/provider configuration.
+Tests do not prove that the installed OMP binary exposes the required internal API. Exercise an actual process before release. For source-only startup QA, `omp --no-extensions -e ./index.js` loads only this extension and avoids a duplicate installed command. To exercise automatic scheduling and settings, link the candidate with `omp plugin link <checkout>` in a disposable profile first: `-e` alone does not install the settings schema. Do not alter normal model/provider configuration.
 
 1. Give a disposable session a concrete task with a ticket reference. After the first completed agent run, confirm a meaningful repository/ticket/task title with `source: "auto"`. Continue the same task and attach feedback labeled `Image #1`; confirm neither a false ticket nor another automatic title generation.
 2. Compact a session with an established task. Confirm the title history and analytics request count do not grow from the unchanged-task compaction. Change the active ticket before compaction and verify the new task gets a title. A subsequent `/retitle` must still work.

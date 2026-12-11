@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+### Added
+
+- Use `/retitle mode manual` to stop automatic title-model calls without losing on-demand titles, status, or analytics. The same preference is available in Settings → Plugins → omp-retitle and from the shell with `omp-retitle mode manual`. Automatic mode remains the default.
+
 ## 0.22.2
 
 ### Changed

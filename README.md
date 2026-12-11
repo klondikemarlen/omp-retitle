@@ -4,7 +4,7 @@ Intelligent OMP session title management over time.
 
 ## What it does
 
-- Generates after the first completed agent run and when the active task changes.
+- In automatic mode (the default), generates after the first completed agent run and when the active task changes.
 - Builds title context from the working-directory name, ticket/PR references, original user request, recent user context, and compaction history.
 - Uses OMP's existing session-title generator and configured title-model route.
 - Keeps a grounded title when inference is unavailable, with a 30-second wait limit and visible failure diagnostics.
@@ -50,6 +50,19 @@ OMP can still generate its own initial/replan titles. If a native auto write rep
 No plugin-manager feature flags are required. OMP may still write
 `"enabledFeatures": null` in its plugin lockfile; that means "use default
 features" and is expected.
+
+## Stop background title-model calls
+
+Choose **Settings → Plugins → omp-retitle** and turn automatic retitling off, or run `/retitle mode manual`. In manual-only mode the plugin makes **no automatic title-model requests**, including on compaction. `/retitle` still requests a title when you ask; `/retitle status` and `/retitle analytics` remain read-only. This does not disable OMP's own title generator or change its model. To see which models actually reported usage, use `/retitle analytics`.
+
+From a shell with the default installation:
+
+```sh
+~/.omp/plugins/node_modules/.bin/omp-retitle mode manual
+~/.omp/plugins/node_modules/.bin/omp-retitle mode
+```
+
+Use `mode automatic` to resume. All three controls use OMP's `automaticRetitling` plugin setting. Run them in the same profile and project; a project override can mask a profile change. Use `/retitle mode` in an open session to read the effective setting after a change elsewhere, or start a fresh process. Older plugin versions must restart after upgrading; they cannot honor the new preference.
 
 ## Title prompt customization
 
@@ -140,7 +153,7 @@ Start a new OMP process and run `/retitle status` to confirm `omp-retitle` is lo
 
 ## Local title generation
 
-This plugin does not pick a model itself. It delegates model selection, local/online handling, and output normalization to OMP's title generator. Configure the native title/model settings supported by your OMP version; the plugin does not change those settings or add a provider fallback. See the [compatibility contract](/docs/architecture.md#compatibility-and-model-ownership) for the distinction between pinned source dependencies and the compiled host.
+This plugin does not pick a model. In OMP 19.5, `local/lfm2.5-230m` is an on-device option for the shared `tiny` role. Run `omp tiny-models list` to see the choices. A native local primary that fails to return a title does not fall back online. Changing the role also affects non-title work, such as step captions. See [OMP's local model guide](https://github.com/can1357/oh-my-pi/blob/v19.5.0/docs/local-models.md) for setup and the [compatibility contract](/docs/architecture.md#compatibility-and-model-ownership) for older hosts. Manual-only mode changes neither the role nor its fallback configuration.
 
 ## Release
 

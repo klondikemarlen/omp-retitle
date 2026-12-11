@@ -2,8 +2,8 @@ import { describeTitleAnalytics } from "./omp/title-analytics.js"
 
 import {
   getRetitleStatus,
-  handleCompletedAgentRun,
-  handleSessionCompaction,
+  handleAutomaticRetitle,
+  refreshRetitleMode,
   resetBranchRetitling,
   resetSessionRetitling,
   retitleSession,
@@ -20,10 +20,10 @@ export default function registerRetitleExtension(pi, options = {}) {
 
 function registerSessionEvents(pi, options) {
   pi.on("agent_end", (event, extensionContext) => {
-    return handleCompletedAgentRun(event, extensionContext, options)
+    return handleAutomaticRetitle(event, extensionContext, options, "agent_end")
   })
   pi.on("session_compact", (event, extensionContext) => {
-    return handleSessionCompaction(event, extensionContext, options)
+    return handleAutomaticRetitle(event, extensionContext, options, "session_compact")
   })
   pi.on("session_branch", (_event, extensionContext) => {
     resetBranchRetitling(extensionContext?.sessionManager)
@@ -35,7 +35,7 @@ function registerSessionEvents(pi, options) {
     resetSessionRetitling(extensionContext?.sessionManager)
   })
   pi.on("session_start", (_event, extensionContext) => {
-    startRetitleSession(extensionContext)
+    return startRetitleSession(extensionContext, options)
   })
   pi.on("session_shutdown", (_event, extensionContext) => {
     stopRetitleSession(extensionContext?.sessionManager)
@@ -44,7 +44,7 @@ function registerSessionEvents(pi, options) {
 
 function registerRetitleCommand(pi, options) {
   pi.registerCommand("retitle", {
-    description: "Regenerate the auto title, inspect status, or report local title analytics.",
+    description: "Regenerate the title, set retitling mode, or inspect status and analytics.",
     getArgumentCompletions: completeRetitleArgument,
     handler: (args, extensionContext) => handleRetitleCommand(args, extensionContext, options),
   })
@@ -63,6 +63,20 @@ function completeRetitleArgument(prefix) {
     ]
   }
 
+  if (argumentPrefix.startsWith("mode ")) {
+    const modes = [
+      {
+        value: "mode manual",
+        label: "mode manual — only generate on demand",
+      },
+      {
+        value: "mode automatic",
+        label: "mode automatic — resume background retitling",
+      },
+    ].filter(({ value }) => value.startsWith(argumentPrefix))
+    return modes.length ? modes : null
+  }
+
   const actions = [
     {
       value: "",
@@ -76,21 +90,22 @@ function completeRetitleArgument(prefix) {
       value: "analytics",
       label: "analytics — local title usage over the last 7 UTC days",
     },
+    {
+      value: "mode",
+      label: "mode — show effective mode (add manual or automatic to set it)",
+    },
   ].filter(({ value }) => value.startsWith(argumentPrefix))
   return actions.length ? actions : null
 }
 
 async function handleRetitleCommand(args, extensionContext, options) {
   const action = args.trim()
-  if (action === "status") {
-    extensionContext.ui?.notify?.(getRetitleStatus(extensionContext, options), "info")
-    return
-  }
-  if (action === "status details") {
-    extensionContext.ui?.notify?.(getRetitleStatus(extensionContext, {
+  if (action === "status" || action === "status details") {
+    const status = await getRetitleStatus(extensionContext, {
       ...options,
-      statusDetails: true,
-    }), "info")
+      statusDetails: action === "status details",
+    })
+    extensionContext.ui?.notify?.(status, "info")
     return
   }
   if (action === "analytics") {
@@ -98,12 +113,40 @@ async function handleRetitleCommand(args, extensionContext, options) {
     extensionContext.ui?.notify?.(describeAnalytics(), "info")
     return
   }
+  const requestedMode = action.startsWith("mode ") ? action.slice("mode ".length) : undefined
+  if (action === "mode" || requestedMode === "manual" || requestedMode === "automatic") {
+    await handleRetitleModeCommand(extensionContext, options, requestedMode)
+    return
+  }
   if (action) {
-    extensionContext.ui?.notify?.("Usage: /retitle [status [details] | analytics]", "info")
+    extensionContext.ui?.notify?.("Usage: /retitle [status [details] | analytics | mode [manual|automatic]]", "info")
     return
   }
 
   const outcome = await retitleSession({}, extensionContext, options, "command")
   const severity = outcome.status === "fallback" || outcome.status === "unavailable" ? "warning" : "info"
   extensionContext.ui?.notify?.(outcome.message, severity)
+}
+
+async function handleRetitleModeCommand(extensionContext, options, requestedMode) {
+  const result = await refreshRetitleMode(extensionContext, options, requestedMode)
+  if (result.error) {
+    const operation = requestedMode ? "set" : "read"
+    extensionContext.ui?.notify?.(
+      `Could not ${operation} retitle mode: ${result.error}\nAutomatic retitling paused. /retitle still works on demand.`,
+      "warning",
+    )
+    return
+  }
+
+  const message = `Retitle mode: ${result.mode}`
+  if (requestedMode && result.mode !== requestedMode) {
+    extensionContext.ui?.notify?.(
+      `${message}\nSaved ${requestedMode} for this OMP profile, but this directory has a project override.`,
+      "warning",
+    )
+    return
+  }
+
+  extensionContext.ui?.notify?.(message, "info")
 }

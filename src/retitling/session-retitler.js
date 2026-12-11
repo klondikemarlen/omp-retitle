@@ -1,6 +1,7 @@
 import { buildSessionTitleContext } from "../context/session-context.js"
 import { canAutomaticallyRetitle, observeExternalAutomaticTitles } from "../omp/omp-adapter.js"
-import { generateAndCommitTitle, invalidatePendingTitleRequest } from "./generate-title.js"
+import { readRetitleMode, setRetitleMode } from "../omp/retitle-mode.js"
+import { generateAndCommitTitle, invalidateAutomaticTitleRequest, invalidatePendingTitleRequest } from "./generate-title.js"
 import { restoreAcceptedTitle } from "./repair-title.js"
 import { getConversationLeafId, getTaskIdentity } from "./session-identity.js"
 import { describeRetitleStatus } from "./title-status.js"
@@ -21,55 +22,61 @@ export async function retitleSession(event, extensionContext, options = {}, reas
   return generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, reason)
 }
 
-export async function handleSessionCompaction(event, extensionContext, options) {
+export async function handleAutomaticRetitle(event, extensionContext, options, trigger) {
   const sessionManager = extensionContext?.sessionManager
   if (!sessionManager || !canAutomaticallyRetitle(sessionManager)) return
+
+  const sessionState = getOrCreateSessionState(sessionManager)
+  updateSessionContext(sessionState, sessionManager, extensionContext)
+  if (!sessionState.retitleMode) {
+    const branchRevision = sessionState.branchRevision
+    await waitForRetitleMode(sessionManager, sessionState, options)
+    if (sessionStates.get(sessionManager) !== sessionState
+      || sessionState.sessionId !== sessionManager.getSessionId?.()
+      || sessionState.branchRevision !== branchRevision
+      || !canAutomaticallyRetitle(sessionManager)) return
+  }
+
+  const isAutomaticRetitling = sessionState.retitleMode?.mode === "automatic"
+  if (!isAutomaticRetitling && (trigger === "session_compact" || !sessionState.acceptedTitle)) return
 
   const titleContext = buildSessionTitleContext(event, extensionContext)
   if (!titleContext) return
 
-  const sessionState = getOrCreateSessionState(sessionManager)
-  updateSessionContext(sessionState, sessionManager, extensionContext)
-  const taskIdentity = getTaskIdentity(titleContext)
-  if (taskIdentity === sessionState.taskIdentity) return
-
-  return generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, "session_compact")
-}
-
-export async function handleCompletedAgentRun(event, extensionContext, options) {
-  const sessionManager = extensionContext?.sessionManager
-  if (!sessionManager || !canAutomaticallyRetitle(sessionManager)) return
-
-  const titleContext = buildSessionTitleContext(event, extensionContext)
-  if (!titleContext) return
-
-  const sessionState = getOrCreateSessionState(sessionManager)
-  updateSessionContext(sessionState, sessionManager, extensionContext)
   const taskIdentity = getTaskIdentity(titleContext)
   const taskChanged = sessionState.taskIdentity !== taskIdentity
-  sessionState.taskIdentity = taskIdentity
+  if (trigger === "session_compact") {
+    if (!taskChanged) return
+
+    return generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, trigger)
+  }
 
   if (!taskChanged && sessionState.acceptedTitle?.taskIdentity === taskIdentity) {
     sessionState.acceptedTitle.input = titleContext.input
     sessionState.acceptedTitle.conversationLeafId = getConversationLeafId(sessionManager)
   }
 
-  const refreshReason = getAutomaticRefreshReason(sessionState, taskChanged)
-  if (refreshReason) {
-    sessionState.hasGeneratedTitle = false
-    await generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, refreshReason)
+  if (isAutomaticRetitling) {
+    sessionState.taskIdentity = taskIdentity
+    const refreshReason = getAutomaticRefreshReason(sessionState, taskChanged)
+    if (refreshReason) {
+      sessionState.hasGeneratedTitle = false
+      return generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, refreshReason)
+    }
+  } else if (taskChanged) {
     return
   }
 
-  await restoreAcceptedTitle(sessionManager, sessionState, "settled-repair")
+  return restoreAcceptedTitle(sessionManager, sessionState, "settled-repair")
 }
 
-export function startRetitleSession(extensionContext) {
+export function startRetitleSession(extensionContext, options) {
   const sessionManager = extensionContext?.sessionManager
   const sessionState = getOrCreateSessionState(sessionManager)
   if (!sessionState) return
 
   updateSessionContext(sessionState, sessionManager, extensionContext)
+  if (!sessionState.retitleMode) return waitForRetitleMode(sessionManager, sessionState, options)
 }
 
 export function resetBranchRetitling(sessionManager) {
@@ -101,10 +108,66 @@ export function stopRetitleSession(sessionManager) {
   sessionStates.delete(sessionManager)
 }
 
-export function getRetitleStatus(extensionContext, options) {
+export async function getRetitleStatus(extensionContext, options) {
+  await startRetitleSession(extensionContext, options)
   const sessionManager = extensionContext?.sessionManager
   const sessionState = sessionManager && sessionStates.get(sessionManager)
   return describeRetitleStatus(extensionContext, sessionState, options)
+}
+
+export function refreshRetitleMode(extensionContext, options, requestedMode) {
+  const sessionManager = extensionContext?.sessionManager
+  const sessionState = getOrCreateSessionState(sessionManager)
+  if (!sessionState) return { error: "No active session" }
+
+  updateSessionContext(sessionState, sessionManager, extensionContext)
+  if (requestedMode === "manual") invalidateAutomaticTitleRequest(sessionManager)
+
+  return queueRetitleModeCheck(sessionManager, sessionState, options, requestedMode)
+}
+
+async function waitForRetitleMode(sessionManager, sessionState, options) {
+  if (!sessionState.retitleModeCheck) queueRetitleModeCheck(sessionManager, sessionState, options)
+
+  while (sessionStates.get(sessionManager) === sessionState && sessionState.retitleModeCheck) {
+    await sessionState.retitleModeCheck
+  }
+}
+
+function queueRetitleModeCheck(sessionManager, sessionState, options, requestedMode) {
+  const cwd = sessionState.extensionContext.cwd ?? sessionManager.getCwd?.() ?? process.cwd()
+  const previousCheck = sessionState.retitleModeCheck
+
+  // Explicit refreshes take precedence over the startup read. Serialize settings
+  // operations and let only the latest one publish the snapshot used by events.
+  const check = (async () => {
+    if (previousCheck) await previousCheck
+
+    const result = await resolveRetitleMode(cwd, options, requestedMode)
+    if (sessionState.retitleModeCheck === check && sessionStates.get(sessionManager) === sessionState) {
+      sessionState.retitleMode = result
+      sessionState.retitleModeCheck = undefined
+      if (result.mode !== "automatic") invalidateAutomaticTitleRequest(sessionManager)
+    }
+    return result
+  })()
+  sessionState.retitleMode = undefined
+  sessionState.retitleModeCheck = check
+  return check
+}
+
+async function resolveRetitleMode(cwd, options, requestedMode) {
+  try {
+    if (requestedMode) {
+      const setMode = options.setRetitleMode ?? setRetitleMode
+      return { mode: await setMode(cwd, requestedMode) }
+    }
+
+    const readMode = options.readRetitleMode ?? readRetitleMode
+    return { mode: await readMode(cwd) }
+  } catch (error) {
+    return { error: error?.message || String(error) }
+  }
 }
 
 async function generateSessionTitle(titleContext, taskIdentity, extensionContext, sessionState, options, reason) {
@@ -141,6 +204,8 @@ function getOrCreateSessionState(sessionManager) {
     hasGeneratedTitle: false,
     taskIdentity: undefined,
     extensionContext: undefined,
+    retitleMode: undefined,
+    retitleModeCheck: undefined,
     acceptedTitle: undefined,
     unsubscribeFromTitleChanges: undefined,
     lastRepairOutcome: "No repair attempt in this process",
@@ -170,6 +235,8 @@ function resetSessionState(sessionState, sessionManager) {
   sessionState.sessionId = sessionManager.getSessionId?.()
   sessionState.hasGeneratedTitle = false
   sessionState.taskIdentity = undefined
+  sessionState.retitleMode = undefined
+  sessionState.retitleModeCheck = undefined
   sessionState.acceptedTitle = undefined
   sessionState.lastRepairOutcome = "No repair attempt in this session"
   sessionState.lastGenerationOutcome = undefined

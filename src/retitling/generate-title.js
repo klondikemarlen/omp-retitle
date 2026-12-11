@@ -20,6 +20,7 @@ const staleReasonMessages = {
   "session-shutdown": "session shut down",
   "conversation-advanced": "conversation advanced",
   "manual-title": "manual title ownership",
+  "retitle-mode": "automatic retitling is paused",
 }
 
 export function hasPendingTitleRequest(sessionManager) {
@@ -35,12 +36,20 @@ export function invalidatePendingTitleRequest(sessionManager, reason) {
   request.controller.abort(new Error("Request cancelled"))
 }
 
+export function invalidateAutomaticTitleRequest(sessionManager) {
+  const request = pendingRequests.get(sessionManager)
+  if (request && request.reason !== "command") {
+    invalidatePendingTitleRequest(sessionManager, "retitle-mode")
+  }
+}
+
 export async function generateAndCommitTitle(titleContext, extensionContext, sessionState, options, reason) {
   const sessionManager = extensionContext.sessionManager
   invalidatePendingTitleRequest(sessionManager, "newer-request")
   const request = {
     sessionId: sessionManager.getSessionId?.(),
     conversationLeafId: getConversationLeafId(sessionManager),
+    reason,
     controller: new AbortController(),
     startedAt: performance.now(),
     modelRequested: false,

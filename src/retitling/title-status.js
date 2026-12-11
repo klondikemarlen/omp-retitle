@@ -32,15 +32,24 @@ export function describeRetitleStatus(extensionContext, sessionState, options = 
     return [heading, ...describeStatusOverview(sessionManager, sessionState, titleContext, nextTitlePolicy)].join("\n")
   }
 
-  return [
+  const lines = [
     heading,
     `Process: ${runtime.pid}; module loaded: ${runtime.loadedAt}`,
     `Extension: ${runtime.entry}`,
     ...describeCurrentSession(sessionManager, titleContext),
+    describeRetitleMode(sessionState?.retitleMode),
+  ]
+  if (sessionState?.retitleMode?.error) {
+    lines.push(`Retitle setting error: ${sessionState.retitleMode.error}`)
+  }
+  lines.push(
+    "Title model selection: OMP's native generator uses the shared TINY role in /models. Tiny does not imply local inference. For native local models, see omp tiny-models list.",
+    "Measured title usage: /retitle analytics (when reported by OMP).",
     nextTitlePolicy,
     ...describeSessionLifecycle(sessionManager, sessionState),
     ...describeRecentTitleWrites(sessionManager),
-  ].join("\n")
+  )
+  return lines.join("\n")
 }
 
 function describeStatusOverview(sessionManager, sessionState, titleContext, nextTitlePolicy) {
@@ -48,6 +57,7 @@ function describeStatusOverview(sessionManager, sessionState, titleContext, next
   const lines = [
     `Current title: ${currentTitle ?? "(untitled)"}`,
     describeTitleState(sessionManager, sessionState),
+    describeRetitleMode(sessionState?.retitleMode),
   ]
   const context = [titleContext?.repository, titleContext?.reference].filter(Boolean).join(" · ")
   if (context) {
@@ -75,6 +85,13 @@ function describeStatusOverview(sessionManager, sessionState, titleContext, next
 
   lines.push("Details: /retitle status details")
   return lines
+}
+
+function describeRetitleMode(retitleMode) {
+  if (retitleMode?.mode) return `Retitle mode: ${retitleMode.mode}`
+  if (retitleMode?.error) return "Retitle mode: unavailable; automatic retitling paused (retry /retitle mode)"
+
+  return "Retitle mode: unavailable"
 }
 
 function describeTitleState(sessionManager, sessionState) {

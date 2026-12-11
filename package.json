@@ -1,6 +1,6 @@
 {
   "name": "omp-retitle",
-  "version": "0.22.2",
+  "version": "0.23.0",
   "description": "Intelligent OMP session title management over time.",
   "type": "module",
   "license": "MIT",
@@ -40,7 +40,14 @@
   "omp": {
     "extensions": [
       "./index.js"
-    ]
+    ],
+    "settings": {
+      "automaticRetitling": {
+        "type": "boolean",
+        "default": true,
+        "description": "Generate Retitle titles automatically. Turn off for manual-only /retitle. This does not disable OMP's own titles. Retitle uses OMP's tiny role when a model is needed."
+      }
+    }
   },
   "dependencies": {
     "@oh-my-pi/pi-coding-agent": "16.3.11"

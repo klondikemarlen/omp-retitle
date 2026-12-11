@@ -4,6 +4,8 @@
 
 A session title should identify the durable task in session history, not the most recent incidental maintenance step. Automatic generation follows the first completed run and changes in repository/ticket/original-task identity. Rebuilding a todo list is not a separate trigger. Compaction checks identity rather than forcing a refresh: a new or unknown task is eligible; a known unchanged task needs no new request. `/retitle` forces an on-demand refresh; all paths preserve manual ownership.
 
+Manual-only mode disables plugin generation on completed runs and compaction, not explicit `/retitle` or OMP's independent native title writer. Native plugin settings, slash, and shell share the host's `automaticRetitling` preference; an unreadable preference must not start background inference. This setting controls *when* the plugin requests a title, never the provider or model.
+
 ## Responsibilities
 
 | Owner | Responsibility |

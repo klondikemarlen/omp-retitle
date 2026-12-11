@@ -29,7 +29,7 @@ export function retitleWithDefaultPolicy(event, extensionContext, options = {}, 
   }, reason)
 }
 
-export function createExtensionHarness(generateTitle, resolveTitlePolicy = getDefaultTitlePolicy) {
+export function createExtensionHarness(generateTitle, resolveTitlePolicy = getDefaultTitlePolicy, options = {}) {
   const handlers = new Map()
   const commands = new Map()
   const notifications = []
@@ -42,7 +42,12 @@ export function createExtensionHarness(generateTitle, resolveTitlePolicy = getDe
       commands.set(name, command)
     },
   }
-  registerRetitleExtension(pi, { generateTitle, resolveTitlePolicy })
+  registerRetitleExtension(pi, {
+    generateTitle,
+    readRetitleMode: async () => "automatic",
+    resolveTitlePolicy,
+    ...options,
+  })
 
   return {
     handlers,

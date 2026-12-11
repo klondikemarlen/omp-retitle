@@ -18,6 +18,7 @@ const staleReasons = new Set([
   "session-shutdown",
   "conversation-advanced",
   "manual-title",
+  "retitle-mode",
 ])
 const stopReasons = new Set(["stop", "length", "toolUse", "error", "aborted"])
 const visibleTextShapes = new Set(["present", "absent", "unknown"])
