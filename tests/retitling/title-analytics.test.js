@@ -178,6 +178,7 @@ test("when the host returns no title, correlate the warning and status with the 
       onNativeReason("invalid-title")
       return null
     },
+    readRetitleMode: async () => "automatic",
     resolveTitlePolicy: getDefaultTitlePolicy,
   })
   const extensionContext = {
@@ -387,6 +388,7 @@ for (const [events, staleReason] of [
       registerCommand() {},
     }, {
       createAnalytics: analytics.createAnalytics,
+      readRetitleMode: async () => "automatic",
       resolveTitlePolicy: getDefaultTitlePolicy,
       generateTitle: (_input, _ctx, _pi, _policy, signal) => {
         started.resolve(signal)
@@ -463,6 +465,7 @@ test("when manual ownership or unchanged turns block retitling, create no extra 
   }, {
     createAnalytics: analytics.createAnalytics,
     generateTitle: async () => "Accounting import",
+    readRetitleMode: async () => "automatic",
     resolveTitlePolicy: getDefaultTitlePolicy,
   })
   const sessionManager = createAccountingSession()

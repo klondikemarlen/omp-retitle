@@ -145,6 +145,28 @@ test("when conversation progress defers an auto overwrite, repair at the same-ta
   assert.equal(sessionManager.getEntries().at(-1).trigger, "omp-retitle:settled-repair")
 })
 
+test("when OMP overwrites an on-demand title in manual mode, restore it without inference", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
+    readRetitleMode: async () => "manual",
+  })
+  const ctx = harness.createContext(sessionManager)
+  await harness.handlers.get("session_start")({}, ctx)
+  await harness.commands.get("retitle").handler("", ctx)
+  sessionManager.appendMessage({ role: "user", content: "Continue checking the import", timestamp: 1 })
+  await sessionManager.setSessionName("OMP's new title", "auto", "replan")
+
+  // Act
+  await harness.handlers.get("agent_end")({}, ctx)
+
+  // Assert
+  assert.equal(sessionManager.getSessionName(), "Accounting task 1 — accounting")
+  assert.equal(sessionManager.getEntries().at(-1).trigger, "omp-retitle:settled-repair")
+  assert.equal(generations, 1)
+})
+
 test("when deferred repair is followed by a ticket change, commit the new task instead", async () => {
   // Arrange
   const sessionManager = createAccountingSession()

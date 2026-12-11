@@ -52,8 +52,12 @@ test("when automatic inference hangs, the completed-turn handler preserves the t
     const { createAccountingSession, createExtensionHarness } = await import(${JSON.stringify(harnessUrl)});
     const sessionManager = createAccountingSession();
     await sessionManager.setSessionName("Existing import title", "auto");
+    const started = Promise.withResolvers();
     const generation = Promise.withResolvers();
-    const harness = createExtensionHarness(() => generation.promise);
+    const harness = createExtensionHarness(() => {
+      started.resolve();
+      return generation.promise;
+    });
     const context = harness.createContext(sessionManager);
     const timers = new Map();
     globalThis.setTimeout = (callback, delay) => {
@@ -62,7 +66,7 @@ test("when automatic inference hangs, the completed-turn handler preserves the t
     };
     globalThis.clearTimeout = callback => timers.delete(callback);
     const handler = harness.handlers.get("agent_end")({}, context);
-    await Promise.resolve();
+    await started.promise;
     for (const [callback, delay] of timers) {
       if (delay < 30_000) callback();
     }
