@@ -72,17 +72,18 @@ test("when manual mode pauses background retitling, on-demand titles work and au
   ])
 })
 
-test("when switching to manual mode during automatic inference, discard the outstanding title", async () => {
+test("when automatic inference finishes before a manual mode write returns, discard the outstanding title", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
   await sessionManager.setSessionName("Native title", "auto", "omp-native-auto-title")
   const started = Promise.withResolvers()
   const generation = Promise.withResolvers()
+  const effectiveMode = Promise.withResolvers()
   const harness = createExtensionHarness((_input, _ctx, _pi, _policy, signal) => {
     started.resolve(signal)
     return generation.promise
   }, undefined, {
-    setRetitleMode: async () => "manual",
+    setRetitleMode: () => effectiveMode.promise,
   })
   const ctx = harness.createContext(sessionManager)
   const pending = harness.handlers.get("agent_end")({}, ctx)
@@ -90,14 +91,17 @@ test("when switching to manual mode during automatic inference, discard the outs
   const entries = sessionManager.getEntries().slice()
 
   // Act
-  await harness.commands.get("retitle").handler("mode manual", ctx)
+  const switchMode = harness.commands.get("retitle").handler("mode manual", ctx)
   const wasAborted = signal.aborted
   generation.resolve("Late replacement")
   await pending
+  const titleDuringReadback = sessionManager.getSessionName()
+  effectiveMode.resolve("manual")
+  await switchMode
 
   // Assert
   assert.equal(wasAborted, true)
-  assert.equal(sessionManager.getSessionName(), "Native title")
+  assert.equal(titleDuringReadback, "Native title")
   assert.deepEqual(sessionManager.getEntries(), entries)
 })
 
@@ -130,7 +134,8 @@ test("when the session shuts down during its mode read, release the completed tu
   // Arrange
   const sessionManager = createAccountingSession()
   const mode = Promise.withResolvers()
-  const harness = createExtensionHarness(() => assert.fail("A closed session must not request a title"), undefined, {
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
     readRetitleMode: () => mode.promise,
   })
   const ctx = harness.createContext(sessionManager)
@@ -143,6 +148,7 @@ test("when the session shuts down during its mode read, release the completed tu
   await completed
 
   // Assert
+  assert.equal(generations, 0)
   assert.deepEqual(sessionManager.getEntries(), entries)
 })
 
@@ -150,7 +156,8 @@ test("when mode changes while startup is reading, the completed turn uses the ne
   // Arrange
   const sessionManager = createAccountingSession()
   const initialMode = Promise.withResolvers()
-  const harness = createExtensionHarness(() => assert.fail("An outdated automatic setting must not trigger inference"), undefined, {
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
     readRetitleMode: () => initialMode.promise,
     setRetitleMode: async () => "manual",
   })
@@ -165,6 +172,7 @@ test("when mode changes while startup is reading, the completed turn uses the ne
   await Promise.all([startup, completed, switchMode])
 
   // Assert
+  assert.equal(generations, 0)
   assert.deepEqual(sessionManager.getEntries(), entries)
   assert.match(harness.notifications.at(-1)[0], /retitle mode: manual/i)
 })

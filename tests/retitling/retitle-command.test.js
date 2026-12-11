@@ -114,7 +114,8 @@ test("when a setting changes elsewhere, /retitle mode refreshes the effective mo
   const sessionManager = createAccountingSession()
   let savedMode = "automatic"
   let modeReads = 0
-  const harness = createExtensionHarness(() => assert.fail("Mode and status must not invoke inference"), undefined, {
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
     readRetitleMode: async () => {
       modeReads++
       return savedMode
@@ -140,13 +141,15 @@ test("when a setting changes elsewhere, /retitle mode refreshes the effective mo
   assert.match(refreshedMode, /retitle mode: manual/i)
   assert.match(newStatus, /retitle mode: manual/i)
   assert.equal(modeReads, 2)
+  assert.equal(generations, 0)
   assert.deepEqual(sessionManager.getEntries(), entries)
 })
 
 test("when a project override masks a mode write, report and use the effective project mode", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
-  const harness = createExtensionHarness(() => assert.fail("The project keeps automatic retitling paused"), undefined, {
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
     readRetitleMode: async () => "manual",
     setRetitleMode: async () => "manual",
   })
@@ -162,6 +165,7 @@ test("when a project override masks a mode write, report and use the effective p
   assert.equal(severity, "warning")
   assert.match(notice, /retitle mode: manual/i)
   assert.match(notice, /saved automatic.*project override/i)
+  assert.equal(generations, 0)
   assert.equal(sessionManager.getSessionName(), undefined)
 })
 
@@ -200,7 +204,8 @@ test("when mode cannot be read, pause background generation but leave diagnostic
 test("when mode write readback fails, do not reuse a cached automatic setting", async () => {
   // Arrange
   const sessionManager = createAccountingSession()
-  const harness = createExtensionHarness(() => assert.fail("An uncertain update must pause automatic retitling"), undefined, {
+  let generations = 0
+  const harness = createExtensionHarness(async () => `Accounting task ${++generations}`, undefined, {
     setRetitleMode: async () => {
       throw new Error("Cannot read effective setting after write")
     },
@@ -219,6 +224,7 @@ test("when mode write readback fails, do not reuse a cached automatic setting", 
   assert.match(warning, /could not set retitle mode/i)
   assert.equal(severity, "warning")
   assert.match(status, /mode: unavailable.*automatic retitling paused/i)
+  assert.equal(generations, 0)
   assert.equal(sessionManager.getSessionName(), undefined)
 })
 

@@ -121,6 +121,8 @@ export function refreshRetitleMode(extensionContext, options, requestedMode) {
   if (!sessionState) return { error: "No active session" }
 
   updateSessionContext(sessionState, sessionManager, extensionContext)
+  if (requestedMode === "manual") invalidateAutomaticTitleRequest(sessionManager)
+
   return queueRetitleModeCheck(sessionManager, sessionState, options, requestedMode)
 }
 
