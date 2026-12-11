@@ -153,7 +153,7 @@ Start a new OMP process and run `/retitle status` to confirm `omp-retitle` is lo
 
 ## Local title generation
 
-This plugin does not pick a model itself. It delegates model selection, local/online handling, and output normalization to OMP's title generator. Configure the native title/model settings supported by your OMP version; the plugin does not change those settings or add a provider fallback. See the [compatibility contract](/docs/architecture.md#compatibility-and-model-ownership) for the distinction between pinned source dependencies and the compiled host.
+This plugin does not pick a model itself. In OMP 19.5, `/models` controls the shared `tiny` role. To use native local inference, inspect `omp tiny-models list` and choose a supported `local/` model for that role. The [native title generator](https://github.com/can1357/oh-my-pi/blob/v19.5.0/packages/coding-agent/src/utils/title-generator.ts) skips the title if its selected native local worker fails; it does not retry online. The role also affects non-title work. Manual-only mode changes neither the role nor its fallback configuration. See the [compatibility contract](/docs/architecture.md#compatibility-and-model-ownership) for older hosts.
 
 ## Release
 
