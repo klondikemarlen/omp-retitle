@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 
 import { Database } from "bun:sqlite"
+import { setSystemTime } from "bun:test"
 
 import { createTitleAnalytics, describeTitleAnalytics } from "../../src/omp/title-analytics.js"
 
@@ -29,13 +30,15 @@ function records(directory) {
 
 test("when an attempt crosses the UTC boundary, shares use attempt time and the active profile index", (t) => {
   // Arrange
+  const today = Date.parse("2026-06-15")
+  setSystemTime(new Date(today + 3_600_000))
+  t.after(() => setSystemTime())
   const directory = temporaryStore(t)
   const tracker = track(directory)
   tracker.onUsage(message({ totalTokens: 10, cost: { total: 0.002 } }))
   tracker.onUsage(message({ input: 2 }))
   const analyticsFile = join(directory, readdirSync(directory)[0])
   const attempts = records(directory)
-  const today = Date.parse(new Date().toISOString().slice(0, 10))
   attempts[0].timestamp = new Date(today - 86_400_000).toISOString()
   for (const attempt of attempts.slice(1)) attempt.timestamp = new Date(today).toISOString()
   writeFileSync(analyticsFile, attempts.map((record) => JSON.stringify(record)).join("\n") + "\n")
