@@ -1,7 +1,7 @@
-export function describeUsageByWriter(retitle, indexed) {
+export function describeUsageByWriter(retitle, indexed, formatTokenCount) {
   const lines = ["Usage by writer (attempt time; reported tokens and estimated USD):"]
   if (!indexed?.length) {
-    const retitleLine = describeWriter("Retitle", retitle)
+    const retitleLine = describeWriter("Retitle", retitle, formatTokenCount)
     lines.push(retitleLine,
       "OMP usage share unavailable: no readable indexed profile usage in this window. Run omp stats --summary to refresh the index.")
     return lines
@@ -10,7 +10,7 @@ export function describeUsageByWriter(retitle, indexed) {
   const total = indexed.reduce((tokens, row) => tokens + row.tokens, retitle.tokens)
   const latest = Math.max(...indexed.map((row) => row.latest))
   const byWriter = new Map(indexed.map((row) => [row.writer, row]))
-  const retitleLine = describeWriter("Retitle", retitle, total)
+  const retitleLine = describeWriter("Retitle", retitle, formatTokenCount, total)
   lines.push(retitleLine)
   for (const [writer, label] of nativeWriters) {
     const row = byWriter.get(writer)
@@ -19,11 +19,11 @@ export function describeUsageByWriter(retitle, indexed) {
       continue
     }
 
-    const writerLine = describeWriter(label, row, total)
+    const writerLine = describeWriter(label, row, formatTokenCount, total)
     lines.push(writerLine)
   }
   const latestTimestamp = new Date(latest).toISOString()
-  lines.push(`Share denominator: ${total.toLocaleString("en-US")} reported tokens (indexed profile sessions + Retitle).`,
+  lines.push(`Share denominator: ${formatTokenCount(total)} reported tokens (indexed profile sessions + Retitle).`,
     `Newest indexed attempt: ${latestTimestamp}. Unindexed activity is excluded; run omp stats --summary to refresh.`)
   return lines
 }
@@ -36,10 +36,10 @@ const nativeWriters = [
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
 const tokenShare = new Intl.NumberFormat("en-US", { style: "percent", maximumSignificantDigits: 3 })
 
-function describeWriter(label, row, total) {
+function describeWriter(label, row, formatTokenCount, total) {
   if (!row.attempts) return `  ${label}: no reported attempts`
 
-  const usage = describeWriterTokens(row, total)
+  const usage = describeWriterTokens(row, formatTokenCount, total)
   let cost = "no positive cost estimate"
   if (row.cost > 0) cost = `${dollars.format(row.cost)} recorded estimate`
   if (row.uncertainCost) cost += ` (${row.uncertainCost} zero, missing or unpriced)`
@@ -48,10 +48,10 @@ function describeWriter(label, row, total) {
   return `  ${label}: ${attempts} · ${usage} · ${cost}`
 }
 
-function describeWriterTokens(row, total) {
+function describeWriterTokens(row, formatTokenCount, total) {
   if (row.missingTokens === row.attempts) return "tokens not reported"
 
-  let usage = `${row.tokens.toLocaleString("en-US")} tokens`
+  let usage = `${formatTokenCount(row.tokens)} tokens`
   if (row.missingTokens) usage += ` (${row.missingTokens} without totals)`
   if (total > 0) usage += ` · ${tokenShare.format(row.tokens / total)} of indexed + Retitle tokens`
   return usage

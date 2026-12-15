@@ -28,6 +28,8 @@ const nonTextBlockTypes = new Set(["thinking", "redactedThinking", "fallback", "
 const failureKinds = new Set(["host-no-title", "generator-error", "timeout", "citation-only"])
 const maxDiagnosticAttempts = 10
 const dayMs = 86_400_000
+const compactTokens = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 })
+const exactTokenCount = new Intl.NumberFormat("en-US")
 
 function defaultDirectory() {
   return join(getAgentDir(), "auto-retitle", "analytics")
@@ -239,10 +241,10 @@ function countLabel(count, singular, plural = `${singular}s`) {
   return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`
 }
 
-function describeTokens(attempts, field) {
+function describeTokens(attempts, field, formatTokenCount) {
   const values = attempts.map((attempt) => attempt.usage[field]).filter(isNumber)
   if (!values.length) return "not reported"
-  const total = values.reduce((sum, value) => sum + value, 0).toLocaleString("en-US")
+  const total = formatTokenCount(values.reduce((sum, value) => sum + value, 0))
   return values.length === attempts.length ? total : `${total} reported (${values.length}/${attempts.length} calls)`
 }
 
@@ -277,7 +279,7 @@ function describeSupersededGuards(requests) {
   return [`Superseded guards: ${summary}`]
 }
 
-function describeModels(attempts) {
+function describeModels(attempts, formatTokenCount) {
   const models = new Map()
   for (const attempt of attempts) {
     const label = `${attempt.provider} / ${attempt.model}`
@@ -287,7 +289,7 @@ function describeModels(attempts) {
   if (!models.size) return ["Model: not reported"]
   if (models.size === 1) return [`Model: ${models.keys().next().value}`]
   return ["Models:", ...[...models].sort(([a], [b]) => a.localeCompare(b)).map(([label, usage]) =>
-    `  ${label}: ${countLabel(usage.length, "call")} · tokens: ${describeTokens(usage, "totalTokens")}`,
+    `  ${label}: ${countLabel(usage.length, "call")} · tokens: ${describeTokens(usage, "totalTokens", formatTokenCount)}`,
   )]
 }
 
@@ -348,7 +350,7 @@ function describeHostNoTitle(requests) {
   return lines
 }
 
-export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
+export function describeTitleAnalytics({ days = 7, directory, ledger, exactTokens = false } = {}) {
   if (!Number.isInteger(days) || days < 1) {
     return "omp-retitle analytics: days must be a positive integer."
   }
@@ -365,8 +367,9 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
     return "omp-retitle analytics unavailable: local storage could not be read."
   }
   const { requests } = data
+  const formatTokenCount = exactTokens ? exactTokenCount.format : compactTokens.format
   const indexedUsage = readIndexedUsage(start, end, ledger)
-  const writerLines = describeUsageByWriter(data.windowUsage, indexedUsage)
+  const writerLines = describeUsageByWriter(data.windowUsage, indexedUsage, formatTokenCount)
   const lines = [`Title analytics — last ${countLabel(days, "day")} (UTC)`]
   if (!requests.length) {
     lines.push(
@@ -386,7 +389,7 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
     `Titles: ${describeOutcomes(requests)}`,
     ...describeSupersededGuards(requests),
     `Model calls: ${attempts.length} reported (including retries)`,
-    `Tokens: ${describeTokens(attempts, "totalTokens")} total · ${describeTokens(attempts, "input")} input · ${describeTokens(attempts, "output")} output`,
+    `Tokens: ${describeTokens(attempts, "totalTokens", formatTokenCount)} total · ${describeTokens(attempts, "input", formatTokenCount)} input · ${describeTokens(attempts, "output", formatTokenCount)} output`,
   )
   if (latencies.length) {
     const mean = latencies.reduce((sum, value) => sum + value, 0) / latencies.length
@@ -395,7 +398,7 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
     lines.push(`Time: ${(mean / 1000).toFixed(2)} s average · ${(max / 1000).toFixed(2)} s slowest${coverage}`)
   }
   lines.push(
-    ...describeModels(attempts),
+    ...describeModels(attempts, formatTokenCount),
     ...writerLines,
     ...describeWarnings(requests, data.issues),
     ...describeHostNoTitle(requests),
