@@ -499,16 +499,20 @@ test("when analytics is requested, report locally without inference or title per
   })
   const sessionManager = createAccountingSession()
   const entries = sessionManager.getEntries().slice()
-  const tracker = createTitleAnalytics({ sessionId: sessionManager.getSessionId(), reason: "command" }, { directory: analytics.directory })
+  const sessionId = sessionManager.getSessionId()
+  const tracker = createTitleAnalytics({ sessionId, reason: "command" }, { directory: analytics.directory })
   tracker.onUsage(billedMessage())
   tracker.finish({ status: "updated", modelRequested: true })
 
   // Act
   const context = { sessionManager, ui: { notify: (text) => notifications.push(text) } }
   await command.handler("analytics", context)
+  const summaryNotifications = notifications.length
   await command.handler("analytics details", context)
 
   // Assert
+  assert.equal(summaryNotifications, 1)
+  assert.equal(notifications.length, 2)
   const [summary, details] = notifications
   assert.match(summary, /Tokens: 1\.29K total/)
   assert.match(details, /Tokens: 1,290 total/)

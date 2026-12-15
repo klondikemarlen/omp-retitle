@@ -118,9 +118,11 @@ async function handleRetitleCommand(args, extensionContext, options) {
     return
   }
   if (action === "analytics" || action === "analytics details") {
+    if (!extensionContext.ui?.notify) return
+
     const describeAnalytics = options.describeAnalytics ?? describeTitleAnalytics
     const report = describeAnalytics({ exactTokens: action === "analytics details" })
-    extensionContext.ui?.notify?.(report, "info")
+    extensionContext.ui.notify(report, "info")
     return
   }
   const requestedMode = action.startsWith("mode ") ? action.slice("mode ".length) : undefined
