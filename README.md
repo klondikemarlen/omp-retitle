@@ -117,7 +117,7 @@ Releases before 0.10.0 do not implement this subcommand. If `/retitle status` on
 
 ## Usage analytics
 
-Run `/retitle analytics` for a short summary of the last seven UTC days across threads and OMP processes: requests and sessions, title outcomes, reported model calls, token totals, and average/slowest response time. A single model appears once; multiple models get a compact call/token comparison. Missing usage and storage warnings appear only when relevant. Detailed triggers, timestamps, cache/reasoning usage, and cost estimates remain in the local records rather than cluttering the report. The command makes no model calls and does not rename the session.
+Run `/retitle analytics` for a short summary of the last seven UTC days across threads and OMP processes: requests and sessions, title outcomes, reported model calls, token totals, and average/slowest response time. A single model appears once; multiple models get a compact call/token comparison. Missing usage and storage warnings appear only when relevant. Per-attempt cost estimates, detailed triggers, timestamps, and cache/reasoning usage remain in the local records. The command makes no model calls and does not rename the session.
 
 **From an agent or shell:** use the shell invocation in the [changelog entry for your installed version](/CHANGELOG.md). The executable is under `$HOME/.omp/plugins/node_modules/.bin/` for the default user installation. It prints the same report on standard output and requires Bun on `PATH`; it does not launch OMP or submit a prompt. Use the session’s profile environment (`OMP_PROFILE` for a named profile or `PI_CODING_AGENT_DIR` for a custom agent directory).
 
