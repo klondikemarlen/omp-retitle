@@ -1,5 +1,5 @@
 import { buildSessionTitleContext } from "../context/session-context.js"
-import { canAutomaticallyRetitle, observeExternalAutomaticTitles } from "../omp/omp-adapter.js"
+import { canAutomaticallyRetitle, isSubagentSession, observeExternalAutomaticTitles } from "../omp/omp-adapter.js"
 import { readRetitleMode, setRetitleMode } from "../omp/retitle-mode.js"
 import { generateAndCommitTitle, invalidateAutomaticTitleRequest, invalidatePendingTitleRequest } from "./generate-title.js"
 import { restoreAcceptedTitle } from "./repair-title.js"
@@ -24,7 +24,7 @@ export async function retitleSession(event, extensionContext, options = {}, reas
 
 export async function handleAutomaticRetitle(event, extensionContext, options, trigger) {
   const sessionManager = extensionContext?.sessionManager
-  if (!sessionManager || !canAutomaticallyRetitle(sessionManager)) return
+  if (!sessionManager || !canAutomaticallyRetitle(sessionManager) || isSubagentSession(sessionManager)) return
 
   const sessionState = getOrCreateSessionState(sessionManager)
   updateSessionContext(sessionState, sessionManager, extensionContext)

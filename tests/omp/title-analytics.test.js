@@ -5,6 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
+import { Database } from "bun:sqlite"
+
 import { createTitleAnalytics, describeTitleAnalytics } from "../../src/omp/title-analytics.js"
 
 function temporaryStore(t) {
@@ -24,6 +26,64 @@ function message(usage, model = "tiny", provider = "provider") {
 function records(directory) {
   return readdirSync(directory).flatMap((file) => readFileSync(join(directory, file), "utf8").trim().split("\n").map(JSON.parse))
 }
+
+test("when an attempt crosses the UTC boundary, shares use attempt time and the active profile index", (t) => {
+  // Arrange
+  const directory = temporaryStore(t)
+  const tracker = track(directory)
+  tracker.onUsage(message({ totalTokens: 10, cost: { total: 0.002 } }))
+  tracker.onUsage(message({ input: 2 }))
+  const analyticsFile = join(directory, readdirSync(directory)[0])
+  const attempts = records(directory)
+  const today = Date.parse(new Date().toISOString().slice(0, 10))
+  attempts[0].timestamp = new Date(today - 86_400_000).toISOString()
+  for (const attempt of attempts.slice(1)) attempt.timestamp = new Date(today).toISOString()
+  writeFileSync(analyticsFile, attempts.map((record) => JSON.stringify(record)).join("\n") + "\n")
+
+  const sessionsDirectory = join(directory, "sessions")
+  const databasePath = join(directory, "stats.db")
+  const database = new Database(databasePath)
+  database.exec(`CREATE TABLE messages (
+    session_file TEXT, timestamp INTEGER, purpose TEXT, total_tokens INTEGER, cost_total REAL, cost_unpriced INTEGER
+  )`)
+  const insert = database.query("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)")
+  const sessionFile = join(sessionsDirectory, "project", "session.jsonl")
+  insert.run(sessionFile, today, "title", 10, 0.011, 0)
+  insert.run(sessionFile, today, "title-fork", 20, 0.022, 0)
+  insert.run(sessionFile, today, "task-label", 5, 0, 1)
+  insert.run(sessionFile, today, null, 55, 0.04, 0)
+  insert.run(sessionFile, today - 1, "title", 1000, 1, 0)
+  insert.run(join(directory, "sessions-other", "session.jsonl"), today, "title", 1000, 1, 0)
+  database.close()
+
+  // Act
+  const report = describeTitleAnalytics({ days: 1, directory, ledger: { databasePath, sessionsDirectory } })
+
+  // Assert
+  assert.match(report, /No Retitle requests started/)
+  assert.match(report, /Retitle: 2 attempts · 10 tokens \(1 without totals\) · 10% .* · \$0\.002 recorded estimate \(1 zero, missing or unpriced\)/)
+  assert.match(report, /Native titles: 1 attempt · 10 tokens · 10% .* · \$0\.011 recorded estimate/)
+  assert.match(report, /Native forked titles: 1 attempt · 20 tokens · 20%/)
+  assert.match(report, /Native task labels: 1 attempt · 5 tokens · 5% .*no positive cost estimate/)
+  assert.match(report, /Share denominator: 100 reported tokens/)
+  assert.doesNotMatch(report, /session\.jsonl/)
+})
+
+test("when the stats index is unavailable, show Retitle usage without a token share", (t) => {
+  // Arrange
+  const directory = temporaryStore(t)
+  track(directory).onUsage(message({ totalTokens: 12 }))
+
+  // Act
+  const report = describeTitleAnalytics({
+    directory,
+    ledger: { databasePath: join(directory, "missing.db"), sessionsDirectory: directory },
+  })
+
+  // Assert
+  assert.match(report, /Retitle: 1 attempt · 12 tokens · no positive cost estimate/)
+  assert.match(report, /OMP usage share unavailable/)
+})
 
 test("when independent processes record usage, aggregate generations and sessions without losing attempts", (t) => {
   // Arrange
@@ -341,7 +401,7 @@ test("when several generations fail, show ordered attempts only for the latest h
     "  Attempt 1: provider / first-model · stop reason: toolUse · visible text: absent",
     "  Attempt 2: retry-provider / retry-model · stop reason: stop · visible text: present",
     "  Native rejection reason: invalid-title.",
-    "Recorded locally. Tokens do not measure subscription quota.",
+    "Recorded locally. Estimates are not bills and token shares do not measure subscription quota.",
   ])
   assert.doesNotMatch(report, /secret/)
 })
@@ -478,7 +538,7 @@ test("when usage arrives after midnight, use the request start day for attributi
   })
 
   // Assert
-  assert.match(todayReport, /No title activity recorded/)
+  assert.match(todayReport, /No Retitle requests started/)
   assert.doesNotMatch(todayReport, /Latest host no-title request:/)
   assert.match(twoDayReport, /1 request across 1 session/)
   assert.match(twoDayReport, /8 input/)
@@ -552,7 +612,7 @@ test("when a store is unused, report missing telemetry without inferring zero mo
   const report = describeTitleAnalytics({ directory })
 
   // Assert
-  assert.match(report, /No title activity recorded/)
+  assert.match(report, /No Retitle requests started/)
   assert.match(report, /Host no-title diagnostics: no matching request recorded in this period\./)
   assert.doesNotMatch(report, /Tokens: 0|Model calls: 0|Storage warning/)
 })
