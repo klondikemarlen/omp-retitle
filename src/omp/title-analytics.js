@@ -5,7 +5,8 @@ import { join } from "node:path"
 import { getAgentDir } from "@oh-my-pi/pi-utils"
 
 import { isNativeTitleReason } from "./native-title-reason.js"
-import { describeUsageByWriter } from "./title-usage-ledger.js"
+import { readIndexedUsage } from "./title-usage-ledger.js"
+import { describeUsageByWriter } from "./title-usage-report.js"
 
 const processLogName = `requests-${process.pid}-${randomUUID()}.jsonl`
 const tokenFields = ["input", "output", "cacheRead", "cacheWrite", "totalTokens", "reasoningTokens"]
@@ -364,7 +365,8 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
     return "omp-retitle analytics unavailable: local storage could not be read."
   }
   const { requests } = data
-  const writerLines = describeUsageByWriter(start, end, data.windowUsage, ledger)
+  const indexedUsage = readIndexedUsage(start, end, ledger)
+  const writerLines = describeUsageByWriter(data.windowUsage, indexedUsage)
   const lines = [`Title analytics — last ${countLabel(days, "day")} (UTC)`]
   if (!requests.length) {
     lines.push(

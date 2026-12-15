@@ -78,9 +78,10 @@ test("when the stats index is unavailable, show Retitle usage without a token sh
   track(directory).onUsage(message({ totalTokens: 12 }))
 
   // Act
+  const databasePath = join(directory, "missing.db")
   const report = describeTitleAnalytics({
     directory,
-    ledger: { databasePath: join(directory, "missing.db"), sessionsDirectory: directory },
+    ledger: { databasePath, sessionsDirectory: directory },
   })
 
   // Assert
