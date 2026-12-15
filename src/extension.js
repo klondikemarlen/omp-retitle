@@ -63,6 +63,15 @@ function completeRetitleArgument(prefix) {
     ]
   }
 
+  if (argumentPrefix.startsWith("analytics ") && "analytics details".startsWith(argumentPrefix)) {
+    return [
+      {
+        value: "analytics details",
+        label: "analytics details — exact token counts",
+      },
+    ]
+  }
+
   if (argumentPrefix.startsWith("mode ")) {
     const modes = [
       {
@@ -88,7 +97,7 @@ function completeRetitleArgument(prefix) {
     },
     {
       value: "analytics",
-      label: "analytics — local title usage over the last 7 UTC days",
+      label: "analytics — local title usage (add details for exact tokens)",
     },
     {
       value: "mode",
@@ -108,9 +117,10 @@ async function handleRetitleCommand(args, extensionContext, options) {
     extensionContext.ui?.notify?.(status, "info")
     return
   }
-  if (action === "analytics") {
+  if (action === "analytics" || action === "analytics details") {
     const describeAnalytics = options.describeAnalytics ?? describeTitleAnalytics
-    extensionContext.ui?.notify?.(describeAnalytics(), "info")
+    const report = describeAnalytics({ exactTokens: action === "analytics details" })
+    extensionContext.ui?.notify?.(report, "info")
     return
   }
   const requestedMode = action.startsWith("mode ") ? action.slice("mode ".length) : undefined
@@ -119,7 +129,7 @@ async function handleRetitleCommand(args, extensionContext, options) {
     return
   }
   if (action) {
-    extensionContext.ui?.notify?.("Usage: /retitle [status [details] | analytics | mode [manual|automatic]]", "info")
+    extensionContext.ui?.notify?.("Usage: /retitle [status [details] | analytics [details] | mode [manual|automatic]]", "info")
     return
   }
 

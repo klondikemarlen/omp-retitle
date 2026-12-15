@@ -82,7 +82,7 @@ test("when generation reports billed attempts, aggregate actual usage without pr
   assert.match(report, /analytics-test-model/)
   assert.match(report, /1 request across 1 session/)
   assert.match(report, /Model calls: 2 reported/)
-  assert.match(report, /Tokens: 2,580 total · 2,468 input · 112 output/)
+  assert.match(report, /Tokens: 2\.58K total · 2\.47K input · 112 output/)
   assert.doesNotMatch(report, /Usage unavailable/)
   const stored = readdirSync(analytics.directory).map((file) => readFileSync(join(analytics.directory, file), "utf8")).join("\n")
   assert.doesNotMatch(stored, /PRIVATE|Accounting import|accounting/)
@@ -495,16 +495,22 @@ test("when analytics is requested, report locally without inference or title per
   }, {
     generateTitle: () => assert.fail("Analytics must not invoke inference"),
     createAnalytics: () => assert.fail("Analytics must not create a generation tracker"),
-    describeAnalytics: () => describeTitleAnalytics({ directory: analytics.directory }),
+    describeAnalytics: (options) => describeTitleAnalytics({ ...options, directory: analytics.directory }),
   })
   const sessionManager = createAccountingSession()
   const entries = sessionManager.getEntries().slice()
+  const tracker = createTitleAnalytics({ sessionId: sessionManager.getSessionId(), reason: "command" }, { directory: analytics.directory })
+  tracker.onUsage(billedMessage())
+  tracker.finish({ status: "updated", modelRequested: true })
 
   // Act
-  await command.handler("analytics", { sessionManager, ui: { notify: (text) => notifications.push(text) } })
+  const context = { sessionManager, ui: { notify: (text) => notifications.push(text) } }
+  await command.handler("analytics", context)
+  await command.handler("analytics details", context)
 
   // Assert
-  assert.equal(notifications.length, 1)
-  assert.match(notifications[0], /analytics/i)
+  const [summary, details] = notifications
+  assert.match(summary, /Tokens: 1\.29K total/)
+  assert.match(details, /Tokens: 1,290 total/)
   assert.deepEqual(sessionManager.getEntries(), entries)
 })

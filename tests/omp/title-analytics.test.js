@@ -72,6 +72,45 @@ test("when an attempt crosses the UTC boundary, shares use attempt time and the 
   assert.doesNotMatch(report, /session\.jsonl/)
 })
 
+test("when token counts abbreviate in the summary, details keep the same unrounded share", (t) => {
+  // Arrange
+  const today = Date.parse("2026-06-15")
+  setSystemTime(new Date(today))
+  t.after(() => setSystemTime())
+  const directory = temporaryStore(t)
+  const tracker = track(directory)
+  tracker.onUsage(message({ totalTokens: 1_006_202, input: 1_005_554, output: 648 }, "title-model"))
+  tracker.onUsage(message({ totalTokens: 0, input: 0, output: 0 }, "second-model"))
+  tracker.finish({ status: "updated", modelRequested: true })
+
+  const sessionsDirectory = join(directory, "sessions")
+  const databasePath = join(directory, "stats.db")
+  const database = new Database(databasePath)
+  database.exec(`CREATE TABLE messages (
+    session_file TEXT, timestamp INTEGER, purpose TEXT, total_tokens INTEGER, cost_total REAL, cost_unpriced INTEGER
+  )`)
+  database.query("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)").run(
+    join(sessionsDirectory, "project", "session.jsonl"), today, "title-fork", 4_043_993_797, 0.011, 0,
+  )
+  database.close()
+  const ledger = { databasePath, sessionsDirectory }
+
+  // Act
+  const summary = describeTitleAnalytics({ directory, ledger })
+  const details = describeTitleAnalytics({ directory, ledger, exactTokens: true })
+
+  // Assert
+  assert.match(summary, /Tokens: 1\.01M total · 1\.01M input · 648 output/)
+  assert.match(summary, /title-model: 1 call · tokens: 1\.01M/)
+  assert.match(summary, /Retitle: 2 attempts · 1\.01M tokens · 0\.0249%/)
+  assert.match(summary, /Native forked titles: 1 attempt · 4\.04B tokens/)
+  assert.match(summary, /Share denominator: 4\.04B reported tokens/)
+  assert.match(details, /Tokens: 1,006,202 total · 1,005,554 input · 648 output/)
+  assert.match(details, /title-model: 1 call · tokens: 1,006,202/)
+  assert.match(details, /Retitle: 2 attempts · 1,006,202 tokens · 0\.0249%/)
+  assert.match(details, /Share denominator: 4,044,999,999 reported tokens/)
+})
+
 test("when the stats index is unavailable, show Retitle usage without a token share", (t) => {
   // Arrange
   const directory = temporaryStore(t)
