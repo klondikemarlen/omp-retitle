@@ -364,11 +364,12 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
     return "omp-retitle analytics unavailable: local storage could not be read."
   }
   const { requests } = data
+  const writerLines = describeUsageByWriter(start, end, data.windowUsage, ledger)
   const lines = [`Title analytics — last ${countLabel(days, "day")} (UTC)`]
   if (!requests.length) {
     lines.push(
       "No Retitle requests started in this period.",
-      ...describeUsageByWriter(start, end, data.windowUsage, ledger),
+      ...writerLines,
       ...describeHostNoTitle(requests),
       "Estimates are not bills or subscription quota.",
       ...describeWarnings(requests, data.issues),
@@ -393,7 +394,7 @@ export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
   }
   lines.push(
     ...describeModels(attempts),
-    ...describeUsageByWriter(start, end, data.windowUsage, ledger),
+    ...writerLines,
     ...describeWarnings(requests, data.issues),
     ...describeHostNoTitle(requests),
   )

@@ -63,11 +63,20 @@ export function describeUsageByWriter(start, end, retitle, ledger) {
 function describeWriter(label, row, total) {
   if (!row.attempts) return `  ${label}: no reported attempts`
 
-  const missingTokens = row.missingTokens ? ` (${row.missingTokens} without totals)` : ""
-  const share = total > 0 && row.missingTokens !== row.attempts ? ` · ${tokenShare.format(row.tokens / total)} of indexed + Retitle tokens` : ""
-  const tokens = row.missingTokens === row.attempts ? "tokens not reported" : `${row.tokens.toLocaleString("en-US")} tokens${missingTokens}`
-  const cost = row.cost > 0 ? `${dollars.format(row.cost)} recorded estimate` : "no positive cost estimate"
-  const coverage = row.uncertainCost ? ` (${row.uncertainCost} zero, missing or unpriced)` : ""
+  const usage = describeWriterTokens(row, total)
+  let cost = "no positive cost estimate"
+  if (row.cost > 0) cost = `${dollars.format(row.cost)} recorded estimate`
+  if (row.uncertainCost) cost += ` (${row.uncertainCost} zero, missing or unpriced)`
+
   const attempts = `${row.attempts.toLocaleString("en-US")} ${row.attempts === 1 ? "attempt" : "attempts"}`
-  return `  ${label}: ${attempts} · ${tokens}${share} · ${cost}${coverage}`
+  return `  ${label}: ${attempts} · ${usage} · ${cost}`
+}
+
+function describeWriterTokens(row, total) {
+  if (row.missingTokens === row.attempts) return "tokens not reported"
+
+  let usage = `${row.tokens.toLocaleString("en-US")} tokens`
+  if (row.missingTokens) usage += ` (${row.missingTokens} without totals)`
+  if (total > 0) usage += ` · ${tokenShare.format(row.tokens / total)} of indexed + Retitle tokens`
+  return usage
 }
