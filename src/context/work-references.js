@@ -14,10 +14,9 @@ export function selectWorkEvidence(entries) {
   const userEvidence = []
 
   for (const entry of entries) {
-    const text = workEvidenceText(entry)
-    if (!text) continue
+    const lines = workEvidenceLines(entry)
+    if (!lines) continue
 
-    const lines = withoutFileCitations(text).split(/\r?\n/)
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index].trim()
       const reference = findWorkReference(line)
@@ -38,6 +37,37 @@ export function selectWorkEvidence(entries) {
   const otherTexts = evidence.filter((item) => item !== selected).map((item) => item.text)
   const recentTexts = getRecentUniqueText(otherTexts, MAX_WORK_EVIDENCE - 1)
   return [...recentTexts.map((text) => evidence.findLast((item) => item.text === text)), selected].filter(Boolean)
+}
+
+function workEvidenceLines(entry) {
+  const text = workEvidenceText(entry)
+  if (!text) return undefined
+
+  const isToolOutput = entry.message?.role === "toolResult"
+  if (isToolOutput && isJsonContainer(text)) return undefined
+
+  const lines = withoutFileCitations(text).split(/\r?\n/)
+  if (isToolOutput && lines.length > 1) {
+    // Keep the line boundary: a skipped row is not a nearby description.
+    for (let index = 0; index < lines.length; index += 1) {
+      if (isJsonContainer(lines[index])) lines[index] = ""
+    }
+  }
+  return lines
+}
+
+function isJsonContainer(text) {
+  const value = text.trim()
+  const isObject = value.startsWith("{") && value.endsWith("}")
+  const isArray = value.startsWith("[") && value.endsWith("]")
+  if (!isObject && !isArray) return false
+
+  try {
+    JSON.parse(value)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function workEvidenceText(entry) {

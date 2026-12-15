@@ -83,6 +83,42 @@ test("when assistant or tool output identifies a pull request, include its evide
   assert.doesNotMatch(input, /999/)
 })
 
+test("when a tool returns a formatted JSON session list, do not treat its titles as work references", () => {
+  // Arrange
+  const output = JSON.stringify([{ sessionTitle: "PR#871: Resume unrelated controller work", launcherManaged: true }], null, 2)
+  const ctx = contextFor([
+    userMessage("Prevent duplicate invoice imports"),
+    { type: "message", message: { role: "toolResult", content: output } },
+  ])
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(context.reference, "")
+  assert.equal(context.subject, "")
+  assert.doesNotMatch(context.input, /PR#871|launcherManaged/)
+})
+
+test("when tool output mixes JSON rows with prose, keep only the genuine work evidence", () => {
+  // Arrange
+  const unrelatedRow = JSON.stringify({ sessionTitle: "PR#871: Resume unrelated controller work" })
+  const metadataRow = JSON.stringify({ state: "different service", launcherManaged: true })
+  const output = [metadataRow, "PR#43: Prevent duplicate invoices", unrelatedRow].join("\n")
+  const ctx = contextFor([
+    userMessage("Fix the import workflow"),
+    { type: "message", message: { role: "toolResult", content: output } },
+  ])
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(context.reference, "PR#43")
+  assert.equal(context.subject, "Prevent duplicate invoices")
+  assert.doesNotMatch(context.input, /PR#871|launcherManaged|different service/)
+})
+
 test("when selected work switches tickets, exclude references from an abandoned branch", () => {
   // Arrange
   const ctx = {
