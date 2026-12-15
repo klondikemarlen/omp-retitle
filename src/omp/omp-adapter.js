@@ -21,6 +21,10 @@ export function getLoadedPluginInfo() {
   return LOADED_PLUGIN_INFO
 }
 
+export function isSubagentSession(manager) {
+  return manager.getEntries?.().some((entry) => entry.type === "session_init") ?? false
+}
+
 export function canAutomaticallyRetitle(manager) {
   const source = manager?.titleSource
 

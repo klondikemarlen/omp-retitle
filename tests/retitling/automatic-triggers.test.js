@@ -22,6 +22,33 @@ test("when the first agent run completes, title once and skip unchanged followup
   assert.equal(sessionManager.getSessionName(), "Accounting task 1 — accounting")
 })
 
+test("when an OMP worker completes or compacts, only an explicit command can retitle it", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  sessionManager.appendSessionInit({ systemPrompt: "", task: "Build accounting import", tools: [] })
+  let titleModelCalls = 0
+  const harness = createExtensionHarness(async () => {
+    titleModelCalls++
+    return "Import account balances"
+  })
+  const context = harness.createContext(sessionManager)
+  const firstKeptEntryId = sessionManager.getLeafId()
+  const compactionId = sessionManager.appendCompaction("Continue importing balances", undefined, firstKeptEntryId, 400)
+
+  // Act
+  await harness.handlers.get("agent_end")({}, context)
+  await harness.handlers.get("session_compact")({ compactionEntry: sessionManager.getEntry(compactionId) }, context)
+  const automaticCalls = titleModelCalls
+  const automaticTitle = sessionManager.getSessionName()
+  await harness.commands.get("retitle").handler("", context)
+
+  // Assert
+  assert.equal(automaticCalls, 0)
+  assert.equal(automaticTitle, undefined)
+  assert.equal(titleModelCalls, 1)
+  assert.equal(sessionManager.getSessionName(), "Import account balances — accounting")
+})
+
 test("when manual mode pauses background retitling, on-demand titles work and automatic mode resumes at compaction", async () => {
   // Arrange
   const sessionManager = createAccountingSession()

@@ -47,6 +47,8 @@ An explicit model decline is not a generation outage. The title stays unchanged,
 
 OMP can still generate its own initial/replan titles. If a native auto write replaces a current plugin title, the plugin restores its accepted title without another model call when the current session/branch/context snapshot is still safe. If conversation progress defers that immediate repair, the next same-task completed turn refreshes the snapshot and repairs the overwritten title. Task, branch, session, newer-request, and manual-ownership safeguards remain in place. No global settings are changed.
 
+Retitle skips automatic generation in OMP subagent sessions. This does not disable explicit `/retitle`, foreground titles, or OMP's native task labels.
+
 No plugin-manager feature flags are required. OMP may still write
 `"enabledFeatures": null` in its plugin lockfile; that means "use default
 features" and is expected.
@@ -115,13 +117,15 @@ Releases before 0.10.0 do not implement this subcommand. If `/retitle status` on
 
 ## Usage analytics
 
-Run `/retitle analytics` for a short summary of the last seven UTC days across threads and OMP processes: requests and sessions, title outcomes, reported model calls, token totals, and average/slowest response time. A single model appears once; multiple models get a compact call/token comparison. Missing usage and storage warnings appear only when relevant. Detailed triggers, timestamps, cache/reasoning usage, and cost estimates remain in the local records rather than cluttering the report. The command makes no model calls and does not rename the session.
+Run `/retitle analytics` for a short summary of the last seven UTC days across threads and OMP processes: requests and sessions, title outcomes, reported model calls, token totals, and average/slowest response time. A single model appears once; multiple models get a compact call/token comparison. Missing usage and storage warnings appear only when relevant. Per-attempt cost estimates, detailed triggers, timestamps, and cache/reasoning usage remain in the local records. The command makes no model calls and does not rename the session.
 
 **From an agent or shell:** use the shell invocation in the [changelog entry for your installed version](/CHANGELOG.md). The executable is under `$HOME/.omp/plugins/node_modules/.bin/` for the default user installation. It prints the same report on standard output and requires Bun on `PATH`; it does not launch OMP or submit a prompt. Use the session’s profile environment (`OMP_PROFILE` for a named profile or `PI_CODING_AGENT_DIR` for a custom agent directory).
 
 When OMP returns no usable title, note the request ID in the warning or `/retitle status`, then run `/retitle analytics`. Match the ID: the report covers the most recent such request across the profile in the seven-day window. It shows OMP’s last reported title-generator reason when available, plus provider stop reasons and whether attempts contained nonblank text. `invalid-title` is OMP’s validation result, not the name of a specific failed validation rule. A provider stop with visible text does not prove that text was accepted. Older hosts or records can lack this evidence. If another failure has displaced yours in the report, look up your request ID in the local records below. Do not share raw host logs.
 
 Usage is measured from OMP's native title callback, not estimated from prompt length. Local models and older hosts may not report tokens or model identity; missing telemetry is shown as unknown, not zero. Reported tokens and estimated cost do not reveal the percentage of an OpenAI subscription limit consumed. Success means a usable title was returned or applied, not that its wording was judged correct.
+
+The writer breakdown uses attempt timestamps in the same UTC window for Retitle, OMP native titles, native forked titles, and task labels. The share denominator is reported Retitle tokens plus tokens in OMP's local index for the active profile's sessions directory. The report does not refresh that index; use `omp stats --summary` to refresh it. Unindexed activity is excluded and an unavailable index does not hide Retitle usage. USD estimates are recorded provider estimates, not a bill; the report flags zero, missing, or unpriced estimates.
 
 Records stay under `auto-retitle/analytics/` in OMP's resolved agent directory, shared by sessions in that profile and retained until removed. Records contain timings, counters, model identifiers, and a hashed session identifier—not prompts, generated titles, repository paths, credentials, or raw provider errors. Nothing is uploaded. To clear history, stop the profile's OMP processes and remove that directory. Collection starts with this release; existing sessions must restart to load it.
 

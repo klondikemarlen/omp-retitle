@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { getAgentDir } from "@oh-my-pi/pi-utils"
 
 import { isNativeTitleReason } from "./native-title-reason.js"
+import { readIndexedUsage } from "./title-usage-ledger.js"
+import { describeUsageByWriter } from "./title-usage-report.js"
 
 const processLogName = `requests-${process.pid}-${randomUUID()}.jsonl`
 const tokenFields = ["input", "output", "cacheRead", "cacheWrite", "totalTokens", "reasoningTokens"]
@@ -153,12 +155,13 @@ function validRecord(record) {
 function readRequests(directory, windowStart, windowEnd) {
   const requests = new Map()
   const issues = { malformed: 0, unreadable: 0, orphaned: 0 }
+  const windowUsage = { attempts: 0, tokens: 0, missingTokens: 0, cost: 0, uncertainCost: 0 }
   let files
   try {
     files = readdirSync(directory).filter((file) => file.endsWith(".jsonl")).sort()
   } catch (error) {
     if (error.code !== "ENOENT") issues.unreadable++
-    return { requests: [], issues }
+    return { requests: [], issues, windowUsage }
   }
 
   for (const file of files) {
@@ -182,6 +185,19 @@ function readRequests(directory, windowStart, windowEnd) {
         issues.malformed++
         continue
       }
+      // The indexed OMP denominator counts attempts by timestamp, not their request's start.
+      if (record.type === "usage") {
+        const timestamp = Date.parse(record.timestamp)
+        if (timestamp >= windowStart && timestamp < windowEnd) {
+          windowUsage.attempts++
+          if (isNumber(record.usage.totalTokens)) windowUsage.tokens += record.usage.totalTokens
+          else windowUsage.missingTokens++
+          const cost = record.estimatedCost?.total
+          if (isNumber(cost) && cost > 0) windowUsage.cost += cost
+          else windowUsage.uncertainCost++
+        }
+      }
+
       let request = requests.get(record.requestId)
       // A null entry remembers an excluded start, including for retries in later files.
       if (request === null) continue
@@ -216,7 +232,7 @@ function readRequests(directory, windowStart, windowEnd) {
     if (request.start) inWindow.push(request)
     else issues.orphaned++
   }
-  return { requests: inWindow, issues }
+  return { requests: inWindow, issues, windowUsage }
 }
 
 function countLabel(count, singular, plural = `${singular}s`) {
@@ -332,7 +348,7 @@ function describeHostNoTitle(requests) {
   return lines
 }
 
-export function describeTitleAnalytics({ days = 7, directory } = {}) {
+export function describeTitleAnalytics({ days = 7, directory, ledger } = {}) {
   if (!Number.isInteger(days) || days < 1) {
     return "omp-retitle analytics: days must be a positive integer."
   }
@@ -349,11 +365,15 @@ export function describeTitleAnalytics({ days = 7, directory } = {}) {
     return "omp-retitle analytics unavailable: local storage could not be read."
   }
   const { requests } = data
+  const indexedUsage = readIndexedUsage(start, end, ledger)
+  const writerLines = describeUsageByWriter(data.windowUsage, indexedUsage)
   const lines = [`Title analytics — last ${countLabel(days, "day")} (UTC)`]
   if (!requests.length) {
     lines.push(
-      "No title activity recorded in this period.",
+      "No Retitle requests started in this period.",
+      ...writerLines,
       ...describeHostNoTitle(requests),
+      "Estimates are not bills or subscription quota.",
       ...describeWarnings(requests, data.issues),
     )
     return lines.join("\n")
@@ -376,9 +396,10 @@ export function describeTitleAnalytics({ days = 7, directory } = {}) {
   }
   lines.push(
     ...describeModels(attempts),
+    ...writerLines,
     ...describeWarnings(requests, data.issues),
     ...describeHostNoTitle(requests),
   )
-  lines.push("Recorded locally. Tokens do not measure subscription quota.")
+  lines.push("Recorded locally. Estimates are not bills and token shares do not measure subscription quota.")
   return lines.join("\n")
 }
