@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.0
+
+### Added
+
+- `/retitle analytics` breaks out tokens, token share, and estimated USD for Retitle, OMP native session titles, and task labels. Shares use the local OMP usage index and exclude unindexed activity.
+
+### Changed
+
+- Retitle skips automatic titles for OMP subagents. Foreground titles, on-demand retitling, and OMP's own task labels are unchanged.
+
 ## 0.23.0
 
 ### Added
