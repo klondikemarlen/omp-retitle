@@ -85,12 +85,10 @@ test("when assistant or tool output identifies a pull request, include its evide
 
 test("when a tool returns a formatted JSON session list, do not treat its titles as work references", () => {
   // Arrange
+  const output = JSON.stringify([{ sessionTitle: "PR#871: Resume unrelated controller work", launcherManaged: true }], null, 2)
   const ctx = contextFor([
     userMessage("Prevent duplicate invoice imports"),
-    { type: "message", message: {
-      role: "toolResult",
-      content: JSON.stringify([{ sessionTitle: "PR#871: Resume unrelated controller work", launcherManaged: true }], null, 2),
-    } },
+    { type: "message", message: { role: "toolResult", content: output } },
   ])
 
   // Act
@@ -104,16 +102,12 @@ test("when a tool returns a formatted JSON session list, do not treat its titles
 
 test("when tool output mixes JSON rows with prose, keep only the genuine work evidence", () => {
   // Arrange
-  const controllerRows = [
-    JSON.stringify({ sessionTitle: "PR#43: Restore a different service", launcherManaged: true }),
-    JSON.stringify({ sessionTitle: "PR#871: Resume unrelated controller work", launcherManaged: true }),
-  ]
+  const unrelatedRow = JSON.stringify({ sessionTitle: "PR#871: Resume unrelated controller work" })
+  const metadataRow = JSON.stringify({ state: "different service", launcherManaged: true })
+  const output = [metadataRow, "PR#43: Prevent duplicate invoices", unrelatedRow].join("\n")
   const ctx = contextFor([
     userMessage("Fix the import workflow"),
-    { type: "message", message: {
-      role: "toolResult",
-      content: [controllerRows[0], "PR#43: Prevent duplicate invoices", controllerRows[1]].join("\n"),
-    } },
+    { type: "message", message: { role: "toolResult", content: output } },
   ])
 
   // Act
