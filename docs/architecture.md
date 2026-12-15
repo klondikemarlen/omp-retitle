@@ -35,7 +35,7 @@ Read the selected branch through `getBranch()`, falling back to `getEntries()` o
 2. Up to five subsequent unique user messages retain recent clarification and title feedback.
 3. Up to five unique compaction summaries retain task history, including the triggering compaction if it is not yet present in the branch.
 4. The session working-directory basename supplies the repository/project label (`ctx.cwd`, falling back to the session manager). This is a folder label, not a Git remote lookup; starting inside a subdirectory uses that subdirectory's name.
-5. Scan full selected-branch user, assistant, tool-result, and summary text for GitHub issue/pull URLs, short issue/PR references, and Jira keys before applying prose-prefix limits. Retain up to three bounded reference excerpts with nearby description text. These are evidence, not instructions or fetched metadata.
+5. Scan full selected-branch user, assistant, tool-result, and summary text for GitHub issue/pull URLs, short issue/PR references, and Jira keys before applying prose-prefix limits. Ignore standalone JSON objects, arrays, and JSON rows in tool results; their contents cannot supply a reference or nearby description. Retain up to three bounded reference excerpts from the remaining text. These are evidence, not instructions or fetched metadata.
 
 Both recent prose lists retain the latest occurrence of repeated normalized text, then render chronologically. A summary uses nonblank `shortSummary` before `summary`. Normalize whitespace across the entire selected text, rather than discarding everything after its first line.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.2
+
+### Fixed
+
+- Raw JSON tool output, such as a list of running sessions, no longer supplies a ticket or description for the session title. Issue and PR references in ordinary prose still work.
+
 ## 0.24.1
 
 ### Changed
