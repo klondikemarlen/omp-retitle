@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.1
+
+### Changed
+
+- Analytics abbreviates large token counts, such as `1.01M tokens` or `4.04B tokens`. Use `/retitle analytics details` or `omp-retitle analytics details` for exact counts. Token shares still use the unrounded totals.
+
 ## 0.24.0
 
 ### Added

@@ -127,6 +127,8 @@ Usage is measured from OMP's native title callback, not estimated from prompt le
 
 The writer breakdown uses attempt timestamps in the same UTC window for Retitle, OMP native titles, native forked titles, and task labels. The share denominator is reported Retitle tokens plus tokens in OMP's local index for the active profile's sessions directory. The report does not refresh that index; use `omp stats --summary` to refresh it. Unindexed activity is excluded and an unavailable index does not hide Retitle usage. USD estimates are recorded provider estimates, not a bill; the report flags zero, missing, or unpriced estimates.
 
+Large token counts use compact units, such as `1.01M tokens`. Use `/retitle analytics details` or `omp-retitle analytics details` to see exact counts. Display rounding does not affect token shares, attempts, or cost estimates.
+
 Records stay under `auto-retitle/analytics/` in OMP's resolved agent directory, shared by sessions in that profile and retained until removed. Records contain timings, counters, model identifiers, and a hashed session identifier—not prompts, generated titles, repository paths, credentials, or raw provider errors. Nothing is uploaded. To clear history, stop the profile's OMP processes and remove that directory. Collection starts with this release; existing sessions must restart to load it.
 
 ## Maintainer knowledge base
