@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.3
+
+### Fixed
+
+- Press Enter on `/retitle` to regenerate directly, even with a trailing space. Argument suggestions appear once you start typing an option.
+
 ## 0.24.2
 
 ### Fixed
