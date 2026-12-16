@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.4
+
+### Fixed
+
+- Show `status`, `analytics`, and `mode` after `/retitle ` or Tab completion, with no empty option. Press Enter on `/retitle` without the space to regenerate directly.
+
 ## 0.24.3
 
 ### Fixed
