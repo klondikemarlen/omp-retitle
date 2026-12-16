@@ -52,6 +52,7 @@ function registerRetitleCommand(pi, options) {
 
 function completeRetitleArgument(prefix) {
   const argumentPrefix = prefix.trimStart()
+  if (!argumentPrefix) return null
 
   // OMP replaces the entire argument prefix, including the first word.
   if (argumentPrefix.startsWith("status ") && "status details".startsWith(argumentPrefix)) {
@@ -87,10 +88,6 @@ function completeRetitleArgument(prefix) {
   }
 
   const actions = [
-    {
-      value: "",
-      label: "<nothing> — regenerate the title",
-    },
     {
       value: "status",
       label: "status — title overview (add details for diagnostics)",
