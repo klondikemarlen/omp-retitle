@@ -27,6 +27,7 @@ export function buildSessionTitleContext(event, extensionContext) {
     reference: titleReference(workEvidence.at(-1), repository),
     originalTask,
     subject: workEvidence.at(-1)?.subject ?? "",
+    subjectPrecedesLatestUserMessage: workEvidence.at(-1)?.subjectPrecedesLatestUserMessage ?? false,
   }
 }
 
