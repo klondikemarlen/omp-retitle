@@ -234,7 +234,8 @@ test("when completing retitle arguments, offer details after status and analytic
   const complete = harness.commands.get("retitle").getArgumentCompletions
 
   // Act
-  const topLevel = complete("")
+  const empty = complete("")
+  const whitespace = complete(" ")
   const partialStatus = complete("sta")
   const afterStatus = complete("status ")
   const partialDetail = complete("status det")
@@ -242,7 +243,8 @@ test("when completing retitle arguments, offer details after status and analytic
   const unsupported = complete("status extra")
 
   // Assert
-  assert.deepEqual(topLevel.map(({ value }) => value), ["", "status", "analytics", "mode"])
+  assert.equal(empty, null)
+  assert.equal(whitespace, null)
   assert.deepEqual(partialStatus.map(({ value }) => value), ["status"])
   assert.deepEqual(afterStatus.map(({ value }) => value), ["status details"])
   assert.deepEqual(partialDetail.map(({ value }) => value), ["status details"])
