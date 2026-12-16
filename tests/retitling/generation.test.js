@@ -85,6 +85,37 @@ test("when a checkout is the only ticket subject, retitle a saved auto title usi
   assert.equal(sessionManager.getSessionName(), "#42: Review empty statement imports — accounting")
 })
 
+test("when the goal changes on the same ticket, refresh its older saved title on demand", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  sessionManager.appendMessage({ role: "user", content: "#411: Fix calendar export time zones", timestamp: 1 })
+  await sessionManager.setSessionName("#411: Fix calendar export time zones — accounting", "auto")
+  sessionManager.appendMessage({ role: "user", content: "That is finished. Now add CSV headers to the exports.", timestamp: 2 })
+
+  // Act
+  await retitleWithDefaultPolicy({}, { sessionManager }, { generateTitle: async () => "Add CSV headers to exports" })
+
+  // Assert
+  assert.equal(sessionManager.getSessionName(), "#411: Add CSV headers to exports — accounting")
+})
+
+test("when a refresh of an older ticket subject cannot generate a title, explain why it was preserved", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  sessionManager.appendMessage({ role: "user", content: "ACC-41: Fix invoice rounding", timestamp: 1 })
+  await sessionManager.setSessionName("ACC-41: Fix invoice rounding — accounting", "auto")
+  sessionManager.appendMessage({ role: "user", content: "Now prevent duplicate invoices.", timestamp: 2 })
+
+  // Act
+  const outcome = await retitleWithDefaultPolicy({}, { sessionManager }, {
+    generateTitle: async () => { throw new Error("Title model offline") },
+  })
+
+  // Assert
+  assert.equal(sessionManager.getSessionName(), "ACC-41: Fix invoice rounding — accounting")
+  assert.match(outcome.message, /Title model offline.*Existing title preserved/)
+})
+
 test("when the generated review description includes a source citation, persist its task prose", async () => {
   // Arrange
   const sessionManager = createAccountingSession()

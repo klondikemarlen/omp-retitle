@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.5
+
+### Fixed
+
+- `/retitle` considers newer user context instead of always using an older ticket subject. It keeps the ticket reference and reports when generation cannot refresh the title.
+
 ## 0.24.4
 
 ### Fixed

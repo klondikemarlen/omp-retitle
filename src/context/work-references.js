@@ -12,10 +12,16 @@ const CHECKOUT_REVISION = /^(?:`[^`]*\/[^`]*`|[^\s,`]*\/[^\s,`]+),\s*head\s+`?[0
 export function selectWorkEvidence(entries) {
   const evidence = []
   const userEvidence = []
+  let latestUserEvidenceStart = 0
 
   for (const entry of entries) {
     const lines = workEvidenceLines(entry)
     if (!lines) continue
+
+    const isUserMessage = entry.message?.role === "user"
+    if (isUserMessage && lines.some((line) => line.trim())) {
+      latestUserEvidenceStart = evidence.length
+    }
 
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index].trim()
@@ -24,14 +30,16 @@ export function selectWorkEvidence(entries) {
 
       const item = compactEvidence(line, adjacentDescription(lines, index), reference)
       evidence.push(item)
-      if (entry.message?.role === "user") userEvidence.push(item)
+      if (isUserMessage) userEvidence.push(item)
     }
   }
 
   // Keep the latest explicit user reference even when later tool output is noisy.
   const selected = userEvidence.at(-1) ?? evidence.at(-1)
   if (selected) {
-    selected.subject = evidence.findLast((item) => item.reference === selected.reference && item.subject)?.subject ?? ""
+    const subjectIndex = evidence.findLastIndex((item) => item.reference === selected.reference && item.subject)
+    selected.subject = evidence[subjectIndex]?.subject ?? ""
+    selected.subjectPrecedesLatestUserMessage = subjectIndex >= 0 && subjectIndex < latestUserEvidenceStart
   }
 
   const otherTexts = evidence.filter((item) => item !== selected).map((item) => item.text)

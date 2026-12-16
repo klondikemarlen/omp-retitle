@@ -69,7 +69,8 @@ export async function generateAndCommitTitle(titleContext, extensionContext, ses
     let description = titleContext.subject
     let source = "ticket subject"
     let failure
-    if (titlePolicy.custom || !description) {
+    const refreshOlderSubject = reason === "command" && titleContext.subjectPrecedesLatestUserMessage
+    if (titlePolicy.custom || !description || refreshOlderSubject) {
       const timeoutMs = options.generationTimeoutMs ?? (reason === "command" ? GENERATION_TIMEOUT_MS : AUTOMATIC_GENERATION_TIMEOUT_MS)
       const generated = await requestDescription(titleContext, extensionContext, options, titlePolicy, request, timeoutMs)
       description = generated.description

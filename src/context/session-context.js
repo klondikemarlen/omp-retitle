@@ -21,12 +21,17 @@ export function buildSessionTitleContext(event, extensionContext) {
 
   if (!originalTask && userContext.length === 0 && summaries.length === 0) return null
 
+  const selectedWork = workEvidence.at(-1)
+  const subject = selectedWork?.subject ?? ""
+  const subjectPrecedesLatestUserMessage = selectedWork?.subjectPrecedesLatestUserMessage ?? false
+
   return {
     input: titlePrompt(repository, workEvidence.map((item) => item.text), originalTask, userContext, summaries),
     repository,
-    reference: titleReference(workEvidence.at(-1), repository),
+    reference: titleReference(selectedWork, repository),
     originalTask,
-    subject: workEvidence.at(-1)?.subject ?? "",
+    subject,
+    subjectPrecedesLatestUserMessage,
   }
 }
 
