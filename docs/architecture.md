@@ -45,7 +45,7 @@ OMP's pinned title generator truncates input at 2,000 JavaScript string characte
 
 With the bundled default policy, a readable colon-delimited subject belonging to the selected reference is composed directly, without a model call. Raw Python dictionaries, JSON tracker containers, and checkout paths followed by a head revision cannot replace a prior readable subject or bypass generation. Check the checkout and revision before clipping the subject so long paths do not hide the revision. Subjects are bounded to 120 characters and never reused for another ticket. Otherwise the adapter asks OMP for a task/question description. The default `{prefix}{description}{suffix}` format supplies an optional `reference: ` prefix and ` — repository` suffix.
 
-An explicit `/retitle` bypasses the subject shortcut when the selected subject predates the latest nonblank user message. The ticket and its subject remain evidence in the model context; this does not change automatic title eligibility or add a background model call.
+An explicit `/retitle` bypasses the subject shortcut when the selected subject predates the latest nonblank user message. The ticket reference stays attached; older subject text reaches the model only if retained in the bounded context. This does not change automatic title eligibility or add a background model call.
 
 Markdown links whose labels cite a file and line (for example, ``[`steps.ts:26–31`](…)``) are source locations, not task descriptions. Omit them before clipping prose. For default titles, keep the surrounding description when present; citation-only model output follows the existing unavailable/fallback path. Custom-policy output is not rewritten.
 
