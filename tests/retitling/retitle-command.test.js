@@ -228,7 +228,7 @@ test("when mode write readback fails, do not reuse a cached automatic setting", 
   assert.equal(sessionManager.getSessionName(), undefined)
 })
 
-test("when completing retitle arguments, offer details after status and analytics", () => {
+test("when completing retitle arguments, offer real options and nested details", () => {
   // Arrange
   const harness = createExtensionHarness()
   const complete = harness.commands.get("retitle").getArgumentCompletions
@@ -243,8 +243,8 @@ test("when completing retitle arguments, offer details after status and analytic
   const unsupported = complete("status extra")
 
   // Assert
-  assert.equal(empty, null)
-  assert.equal(whitespace, null)
+  assert.deepEqual(empty.map(({ value }) => value), ["status", "analytics", "mode"])
+  assert.deepEqual(whitespace.map(({ value }) => value), ["status", "analytics", "mode"])
   assert.deepEqual(partialStatus.map(({ value }) => value), ["status"])
   assert.deepEqual(afterStatus.map(({ value }) => value), ["status details"])
   assert.deepEqual(partialDetail.map(({ value }) => value), ["status details"])
