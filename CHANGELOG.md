@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.6
+
+### Changed
+
+- Document how Enter runs the highlighted `/retitle` command and Tab opens its argument menu. Command behavior is unchanged.
+
 ## 0.24.5
 
 ### Fixed
