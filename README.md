@@ -110,7 +110,8 @@ Edits are read on the next generation. Run `/retitle` to apply them without rest
 
 `/retitle status` starts with the `omp-retitle` version loaded in this terminal. Below it are the current title, whether automatic retitling can change it, and the latest recorded change. A title can survive a restart even though this process hasn't generated one yet. If a generation failed, status keeps the reason available.
 
-To refresh, press Enter on `/retitle` without a trailing space. Add a space or complete the command name with Tab to see `status`, `analytics`, and `mode`.
+- **Refresh the title:** Type `/reti` and press Enter when `retitle` is highlighted. Skip Tab. You can also type `/retitle` in full and press Enter without a trailing space.
+- **Browse arguments:** Press Tab on the highlighted `retitle` command, or add a space after `/retitle`, to see `status`, `analytics`, and `mode`. With that menu open, Enter accepts the highlighted argument instead of refreshing the title.
 
 Use `/retitle status details` to troubleshoot. It shows the plugin version and path loaded **in this process**, the prompt selected for the next generation, observer and repair state, and the last three recorded title changes. The trigger is evidence of what was recorded, not proof of which component wrote the title. Neither view calls a model or writes a title.
 
