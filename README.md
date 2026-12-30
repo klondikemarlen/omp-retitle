@@ -30,8 +30,10 @@ recognized in selected-branch conversation and compaction history. Relevant
 assistant/tool excerpts can supply a ticket or PR description even when the
 user only pasted a link. This does not fetch Jira/GitHub metadata.
 
-The latest explicit user reference takes priority; otherwise the latest
-recognized conversation/summary reference is used. When a new request clearly
+The latest explicit user reference takes priority. Authorization requests do not
+count as task selections. When inferring a ticket from the conversation, Retitle
+prefers checkout-linked references and leaves the title unnumbered when the
+remaining references conflict. When a new request clearly
 targets work in this checkout after an explicit GitHub reference elsewhere,
 Retitle leaves the old reference behind and uses a new local reference only
 when the current task provides evidence for one. Cross-repository GitHub
