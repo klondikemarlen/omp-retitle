@@ -31,7 +31,10 @@ assistant/tool excerpts can supply a ticket or PR description even when the
 user only pasted a link. This does not fetch Jira/GitHub metadata.
 
 The latest explicit user reference takes priority; otherwise the latest
-recognized conversation/summary reference is used. Cross-repository GitHub
+recognized conversation/summary reference is used. When a new request clearly
+targets work in this checkout after an explicit GitHub reference elsewhere,
+Retitle leaves the old reference behind and uses a new local reference only
+when the current task provides evidence for one. Cross-repository GitHub
 references retain their owner/repository. Ticket and repository placement is composed locally,
 so it does not depend on the title model remembering identifiers. Attachment
 indices such as `Image #1` or `Screenshot #2` are not ticket references.
