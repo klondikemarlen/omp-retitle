@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- After returning to checkout work, Retitle leaves the title unnumbered rather than using an unrelated local issue or its subject.
+- After returning to checkout work, Retitle ignores loosely matching local issues and descriptions shared by several references. It omits the prefix when no ticket qualifies.
 
 ## 0.24.7
 
