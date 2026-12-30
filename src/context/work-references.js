@@ -67,10 +67,16 @@ export function selectWorkEvidence(entries, repository) {
   selected.subject = evidence[subjectIndex]?.subject ?? ""
   selected.subjectPrecedesLatestUserMessage = subjectIndex >= 0 && subjectIndex < latestUserEvidenceStart
 
-  const relatedEvidence = latestExplicitWork ? evidence : evidence.filter((item) => sharesWorkScope(item, selected))
+  let relatedEvidence = evidence
+  if (!latestExplicitWork) {
+    relatedEvidence = evidence.filter((item) => sharesWorkScope(item, selected))
+  }
+
   const otherTexts = relatedEvidence.filter((item) => item !== selected).map((item) => item.text)
   const recentTexts = getRecentUniqueText(otherTexts, MAX_WORK_EVIDENCE - 1)
-  const workEvidence = [...recentTexts.map((text) => relatedEvidence.findLast((item) => item.text === text)), selected]
+  const workEvidence = recentTexts.map((text) => relatedEvidence.findLast((item) => item.text === text))
+  workEvidence.push(selected)
+
   return { workEvidence, taskStart }
 }
 
