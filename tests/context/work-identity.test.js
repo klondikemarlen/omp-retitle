@@ -181,6 +181,8 @@ test("when the user returns to checkout work after an upstream review, use the n
     userMessage("Review https://github.com/acme/upstream/pull/42: Prevent duplicate uploads"),
     userMessage("Add invoice exports to this plugin"),
     { type: "message", message: { role: "assistant", content: "Found https://github.com/acme/ledger/issues/48: Export invoices" } },
+    { type: "message", message: { role: "toolResult", content: "Backlog: https://github.com/acme/ledger/issues/99: Fix invoice rounding" } },
+    { type: "message", message: { role: "assistant", content: "See https://github.com/acme/ledger/issues/99 and #48: Export invoices" } },
     { type: "compaction", summary: "Earlier review https://github.com/acme/upstream/pull/42" },
   ]) }
 
@@ -190,6 +192,43 @@ test("when the user returns to checkout work after an upstream review, use the n
 
   // Assert
   assert.equal(title, "#48: Export invoices — ledger")
+})
+
+test("when checkout work has only an unrelated local ticket, do not attach its reference or subject", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Review https://github.com/acme/upstream/pull/42"),
+    userMessage("Add invoice exports to this plugin"),
+    { type: "message", message: { role: "assistant", content: "Unrelated backlog: https://github.com/acme/ledger/issues/99: Fix payroll" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle("Export invoices", context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "Export invoices — ledger")
+  assert.equal(context.subject, "")
+  assert.doesNotMatch(context.input, /#99|Fix payroll/)
+})
+
+test("when a second unnumbered checkout task starts, infer its own ticket instead of the previous one", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Review https://github.com/acme/upstream/pull/42"),
+    userMessage("Add invoice exports to this plugin"),
+    { type: "message", message: { role: "assistant", content: "Found https://github.com/acme/ledger/issues/48: Export invoices" } },
+    userMessage("Implement payroll reconciliation in this plugin"),
+    { type: "message", message: { role: "toolResult", content: "Found https://github.com/acme/ledger/issues/56: Payroll reconciliation totals" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "#56: Payroll reconciliation totals — ledger")
+  assert.doesNotMatch(context.input, /#48|Export invoices/)
 })
 
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {

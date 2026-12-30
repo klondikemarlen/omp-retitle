@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.8
+
+### Fixed
+
+- After returning to checkout work, Retitle ignores loosely matching local issues and descriptions shared by several references. It omits the prefix when no ticket qualifies.
+
 ## 0.24.7
 
 ### Fixed
