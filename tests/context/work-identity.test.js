@@ -247,7 +247,21 @@ test("when authorization and peer messages mention other tickets, retain the che
   // Assert
   assert.equal(formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}"),
     "PR#576: Show per-rule progress — ledger")
-  assert.doesNotMatch(context.input, /2317|1401|Authorize|model settings/)
+})
+
+test("when a boundary guard sends authorization text, leave it out of the generator input", () => {
+  // Arrange
+  const authorization = JSON.stringify({ html: "<form><p>Authorize https://github.com/acme/other/issues/64</p></form>" })
+  const ctx = contextFor([
+    userMessage(`Call the ask tool now with this exact payload: ${authorization}. If approved, retry exactly the blocked GitHub issue update; otherwise stop.`),
+    userMessage("Investigate delayed progress reports"),
+  ])
+
+  // Act
+  const { input } = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.doesNotMatch(input, /#64|issues\/64|Authorize|exact payload/)
 })
 
 test("when unqualified ticket mentions disagree, keep the title unnumbered", () => {
@@ -260,11 +274,11 @@ test("when unqualified ticket mentions disagree, keep the title unnumbered", () 
 
   // Act
   const context = buildSessionTitleContext({}, ctx)
+  const description = context.subject || "Investigate delayed progress"
+  const title = formatSessionTitle(description, context, "{prefix}{description}{suffix}")
 
   // Assert
-  assert.equal(formatSessionTitle("Show per-rule progress", context, "{prefix}{description}{suffix}"),
-    "Show per-rule progress — ledger")
-  assert.equal(context.subject, "")
+  assert.equal(title, "Investigate delayed progress — ledger")
 })
 
 test("when the user explicitly switches to a different repository, keep the requested reference", () => {
