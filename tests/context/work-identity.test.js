@@ -283,10 +283,26 @@ test("when the user explicitly switches to a different repository, keep the requ
     "acme/other #2317: Validate model settings — ledger")
 })
 
+test("when inferred GitHub links differ only in repository casing, retain the ticket and its subject", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Investigate reconciliation gaps"),
+    { type: "message", message: { role: "assistant", content: "Found https://github.com/Acme/Other/issues/17: Reconcile missing entries" } },
+    { type: "message", message: { role: "toolResult", content: "Reviewed https://github.com/acme/other/issues/17" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "acme/other #17: Reconcile missing entries — ledger")
+})
+
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
   const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([
-    userMessage("Review https://github.com/acme/omp-verifier/issues/150"),
+    userMessage("Review https://github.com/acme/OMP-Verifier/issues/150"),
   ]) }
   const context = buildSessionTitleContext({}, ctx)
 

@@ -11,10 +11,11 @@ export function buildSessionTitleContext(event, extensionContext) {
   const sessionManager = extensionContext?.sessionManager
   const entries = sessionEntries(sessionManager)
   const repository = repositoryIdentity(extensionContext, sessionManager)
+  const repositoryName = repository.toLowerCase()
   const { workEvidence, taskStart } = selectWorkEvidence([
     ...entries,
     event?.compactionEntry && { ...event.compactionEntry, type: "compaction" },
-  ], repository)
+  ], repositoryName)
   const taskEntries = taskStart ? entries.slice(taskStart) : entries
   const originalTask = firstUserMessage(taskEntries)
   const userContext = recentUniqueUserContext(taskEntries)
@@ -29,7 +30,7 @@ export function buildSessionTitleContext(event, extensionContext) {
   return {
     input: titlePrompt(repository, workEvidence.map((item) => item.text), originalTask, userContext, summaries),
     repository,
-    reference: titleReference(selectedWork, repository),
+    reference: titleReference(selectedWork, repositoryName),
     originalTask,
     subject,
     subjectPrecedesLatestUserMessage,

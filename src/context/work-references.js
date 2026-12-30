@@ -63,7 +63,8 @@ export function selectWorkEvidence(entries, repository) {
   const selected = latestExplicitWork ?? selectInferredWork(evidence, repository)
   if (!selected) return { workEvidence: [], taskStart }
 
-  const subjectIndex = evidence.findLastIndex((item) => item.reference === selected.reference && item.subject)
+  const subjectIndex = evidence.findLastIndex((item) =>
+    item.subject && item.shortReference === selected.shortReference && sharesWorkScope(item, selected))
   selected.subject = evidence[subjectIndex]?.subject ?? ""
   selected.subjectPrecedesLatestUserMessage = subjectIndex >= 0 && subjectIndex < latestUserEvidenceStart
 
@@ -210,16 +211,16 @@ function findWorkReference(line) {
 
 function describeGithubReference(match) {
   const [, owner, repository, kind, number] = match
-  const repositorySlug = `${owner}/${repository}`
+  const displayRepository = `${owner}/${repository}`
   let shortReference = `#${number}`
   if (kind === "pull") shortReference = `PR#${number}`
 
   return {
     match,
-    repository,
-    repositorySlug,
+    repository: repository.toLowerCase(),
+    repositorySlug: displayRepository.toLowerCase(),
     shortReference,
-    reference: `${repositorySlug} ${shortReference}`,
+    reference: `${displayRepository} ${shortReference}`,
   }
 }
 
