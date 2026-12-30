@@ -30,12 +30,13 @@ recognized in selected-branch conversation and compaction history. Relevant
 assistant/tool excerpts can supply a ticket or PR description even when the
 user only pasted a link. This does not fetch Jira/GitHub metadata.
 
-The latest explicit user reference takes priority. Authorization requests do not
-count as task selections. When inferring a ticket from the conversation, Retitle
-prefers checkout-linked references and leaves the title unnumbered when the
-remaining references conflict. When a new request clearly
-targets work in this checkout after an explicit GitHub reference elsewhere,
-Retitle leaves the old reference behind and uses a new local reference only
+The latest explicit user reference takes priority. Automated authorization
+replays from the repository boundary guard do not count as task selections.
+When inferring a ticket from the conversation, Retitle prefers checkout-linked
+references and leaves the title unnumbered when the remaining references
+conflict. When a new request clearly targets work in this checkout after an
+explicit GitHub reference elsewhere, Retitle leaves the old reference behind
+and uses a new local reference only
 when the current task provides evidence for one. Cross-repository GitHub
 references retain their owner/repository. Ticket and repository placement is composed locally,
 so it does not depend on the title model remembering identifiers. Attachment

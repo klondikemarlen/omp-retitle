@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Authorization messages no longer choose a title ticket. When inferring a ticket, Retitle prefers checkout-linked evidence over unrelated peer mentions and omits the prefix when the remaining references conflict.
+- Automated repository-boundary authorization replays no longer choose a title ticket. When inferring a ticket, Retitle prefers checkout-linked evidence over unrelated peer mentions and omits the prefix when the remaining references conflict.
 
 ## 0.24.8
 
