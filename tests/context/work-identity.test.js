@@ -231,6 +231,58 @@ test("when a second unnumbered checkout task starts, infer its own ticket instea
   assert.doesNotMatch(context.input, /#48|Export invoices/)
 })
 
+test("when authorization and peer messages mention other tickets, retain the checkout PR", () => {
+  // Arrange
+  const authorization = JSON.stringify({ html: "<form><p>Authorize https://github.com/acme/other/issues/2317</p></form>" })
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
+    userMessage(`Call the ask tool now with this exact payload: ${authorization}. If approved, retry exactly the blocked GitHub issue update; otherwise stop.`),
+    { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}"),
+    "PR#576: Show per-rule progress — ledger")
+  assert.doesNotMatch(context.input, /2317|1401|Authorize|model settings/)
+})
+
+test("when unqualified ticket mentions disagree, keep the title unnumbered", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "toolResult", content: "Progress report issue #575: Show per-rule progress" } },
+    { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(formatSessionTitle("Show per-rule progress", context, "{prefix}{description}{suffix}"),
+    "Show per-rule progress — ledger")
+  assert.equal(context.subject, "")
+})
+
+test("when the user explicitly switches to a different repository, keep the requested reference", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
+    userMessage("Now review https://github.com/acme/other/issues/2317: Validate model settings"),
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}"),
+    "acme/other #2317: Validate model settings — ledger")
+})
+
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
   const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([

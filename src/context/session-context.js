@@ -1,4 +1,4 @@
-import { normalizeContextText, getRecentUniqueText, getMessageText } from "./context-text.js"
+import { normalizeContextText, getRecentUniqueText, getTitleMessageText } from "./context-text.js"
 import { selectWorkEvidence } from "./work-references.js"
 
 const MAX_COMPACTION_HISTORY = 5
@@ -77,7 +77,7 @@ function firstUserMessage(entries) {
 function userMessageText(entry) {
   if (entry?.type !== "message" || entry?.message?.role !== "user") return ""
 
-  return normalizeContextText(getMessageText(entry.message), MAX_ORIGINAL_TASK_LENGTH)
+  return normalizeContextText(getTitleMessageText(entry.message), MAX_ORIGINAL_TASK_LENGTH)
 }
 
 function recentUniqueUserContext(entries) {
@@ -87,7 +87,7 @@ function recentUniqueUserContext(entries) {
 function userMessageContext(entry) {
   if (entry?.type !== "message" || entry?.message?.role !== "user") return ""
 
-  return normalizeContextText(getMessageText(entry.message))
+  return normalizeContextText(getTitleMessageText(entry.message))
 }
 
 function compactionSummaries(entries) {
