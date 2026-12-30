@@ -11,13 +11,14 @@ export function buildSessionTitleContext(event, extensionContext) {
   const sessionManager = extensionContext?.sessionManager
   const entries = sessionEntries(sessionManager)
   const repository = repositoryIdentity(extensionContext, sessionManager)
-  const workEvidence = selectWorkEvidence([
+  const { workEvidence, taskStart } = selectWorkEvidence([
     ...entries,
     event?.compactionEntry && { ...event.compactionEntry, type: "compaction" },
-  ])
-  const originalTask = firstUserMessage(entries)
-  const userContext = recentUniqueUserContext(entries)
-  const summaries = recentUniqueCompactionSummaries(entries, event?.compactionEntry)
+  ], repository)
+  const taskEntries = taskStart ? entries.slice(taskStart) : entries
+  const originalTask = firstUserMessage(taskEntries)
+  const userContext = recentUniqueUserContext(taskEntries)
+  const summaries = recentUniqueCompactionSummaries(taskEntries, event?.compactionEntry)
 
   if (!originalTask && userContext.length === 0 && summaries.length === 0) return null
 

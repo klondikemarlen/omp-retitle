@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.7
+
+### Fixed
+
+- Retitle no longer carries an earlier upstream issue or PR into a new request targeting the current checkout.
+
 ## 0.24.6
 
 ### Changed
