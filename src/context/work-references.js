@@ -8,12 +8,17 @@ const JIRA_REFERENCE = /\b[A-Z][A-Z0-9]+-\d+\b/
 const SHORT_WORK_REFERENCE = /(?:\b(issue|PR|pull request)\s*)?#(\d+)\b/gi
 // Review handoffs list a checkout and revision where a ticket subject would normally appear.
 const CHECKOUT_REVISION = /^(?:`[^`]*\/[^`]*`|[^\s,`]*\/[^\s,`]+),\s*head\s+`?[0-9a-f]{7,64}\b/i
+const CHECKOUT_ACTION = /^(?:(?:now|please|can you|could you)[, ]+)*(?:add|build|fix|implement|investigate|update|work on)\b/i
+const CHECKOUT_TARGET = /\b(?:this|our) (?:checkout|codebase|plugin|project|repo(?:sitory)?)\b/i
+const GENERIC_TERMS = new Set(["add", "build", "fix", "implement", "investigate", "update",
+  "support", "issue", "feature", "task", "with", "from", "into", "that", "this", "should", "there"])
 
 export function selectWorkEvidence(entries, repository) {
   const evidence = []
   let latestExplicitWork
   let latestUserEvidenceStart = 0
   let taskStart = 0
+  let checkoutTaskTerms
 
   for (const [entryIndex, entry] of entries.entries()) {
     const lines = workEvidenceLines(entry)
@@ -21,11 +26,14 @@ export function selectWorkEvidence(entries, repository) {
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
-      if (repository && latestExplicitWork?.repository && latestExplicitWork.repository !== repository &&
-        requestsCheckoutWork(lines)) {
-        taskStart = entryIndex
-        evidence.length = 0
-        latestExplicitWork = undefined
+      if (repository && latestExplicitWork?.repository && latestExplicitWork.repository !== repository) {
+        const checkoutRequest = getCheckoutRequest(lines)
+        if (checkoutRequest) {
+          taskStart = entryIndex
+          checkoutTaskTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
+          evidence.length = 0
+          latestExplicitWork = undefined
+        }
       }
       latestUserEvidenceStart = evidence.length
     }
@@ -35,9 +43,10 @@ export function selectWorkEvidence(entries, repository) {
       const reference = findWorkReference(line)
       if (!reference) continue
 
-      // After a checkout switch, inferred work must have fresh, repository-scoped evidence.
-      if (taskStart && !latestExplicitWork && !isUserMessage &&
-        (entry.type === "compaction" || reference.repository !== repository)) continue
+      // A checkout match establishes location, not task relevance.
+      if (checkoutTaskTerms && !latestExplicitWork && !isUserMessage &&
+        (entry.type === "compaction" || reference.repository !== repository ||
+          !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) continue
 
       const item = compactEvidence(line, adjacentDescription(lines, index), reference)
       evidence.push(item)
@@ -59,12 +68,36 @@ export function selectWorkEvidence(entries, repository) {
   return { workEvidence, taskStart }
 }
 
-function requestsCheckoutWork(lines) {
-  if (lines.some((line) => findWorkReference(line))) return false
-
+function getCheckoutRequest(lines) {
   const request = lines.find((line) => line.trim())?.trim() ?? ""
-  return /^(?:(?:now|please|can you|could you)[, ]+)*(?:add|build|fix|implement|investigate|update|work on)\b/i.test(request) &&
-    /\b(?:this|our) (?:checkout|codebase|plugin|project|repo(?:sitory)?)\b/i.test(request)
+  if (!CHECKOUT_ACTION.test(request) || !CHECKOUT_TARGET.test(request)) return ""
+  if (lines.some((line) => findWorkReference(line))) return ""
+
+  return request
+}
+
+function matchesCheckoutTask(taskTerms, line, match) {
+  if (taskTerms.size < 2) return false
+
+  const afterLink = line.slice(match.index + match[0].length)
+  const title = explicitWorkSubject(afterLink) || normalizeContextText(afterLink, MAX_USER_CONTEXT_LENGTH)
+  const candidateTerms = titleTerms(title)
+  let sharedTerms = 0
+  for (const term of candidateTerms) {
+    if (taskTerms.has(term)) sharedTerms += 1
+  }
+
+  return sharedTerms >= 2 && sharedTerms * 2 > candidateTerms.size
+}
+
+function titleTerms(text) {
+  const terms = new Set()
+  for (const match of text.toLowerCase().matchAll(/\b[a-z]{4,}\b/g)) {
+    const term = match[0].replace(/(?<=[a-z]{4})s$/, "")
+    if (!GENERIC_TERMS.has(term)) terms.add(term)
+  }
+
+  return terms
 }
 
 function workEvidenceLines(entry) {
