@@ -175,6 +175,23 @@ test("when later tools mention incidental tickets, preserve the user's selected 
   assert.equal(title, "FIN-314: Reconcile bank statements")
 })
 
+test("when the user returns to checkout work after an upstream review, use the newly discovered local issue", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Review https://github.com/acme/upstream/pull/42: Prevent duplicate uploads"),
+    userMessage("Add invoice exports to this plugin"),
+    { type: "message", message: { role: "assistant", content: "Found https://github.com/acme/ledger/issues/48: Export invoices" } },
+    { type: "compaction", summary: "Earlier review https://github.com/acme/upstream/pull/42" },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "#48: Export invoices — ledger")
+})
+
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
   const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([

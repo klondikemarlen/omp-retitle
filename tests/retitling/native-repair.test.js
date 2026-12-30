@@ -23,6 +23,34 @@ test("when OMP writes a native auto title, restore the accepted title without ge
   assert.equal(generations, 1)
 })
 
+test("when a request returns from an upstream review to checkout work, do not restore the review title", async () => {
+  // Arrange
+  const sessionManager = createAccountingSession()
+  const harness = createExtensionHarness(async () => "Add invoice exports")
+  const ctx = harness.createContext(sessionManager)
+  sessionManager.appendMessage({ role: "user", content: "Review https://github.com/acme/upstream/pull/42: Prevent duplicate uploads", timestamp: 1 })
+  await harness.handlers.get("agent_end")({}, ctx)
+  sessionManager.appendMessage({ role: "user", content: "Continue the review and check the upload tests", timestamp: 2 })
+  await harness.handlers.get("agent_end")({}, ctx)
+  await sessionManager.setSessionName("Native interim title", "auto", "replan")
+  assert.equal(sessionManager.getSessionName(), "acme/upstream PR#42: Prevent duplicate uploads — accounting")
+
+  // Act
+  sessionManager.appendMessage({ role: "user", content: "Can you add invoice exports to this plugin? There should be an issue for it.", timestamp: 3 })
+  await harness.handlers.get("session_compact")({
+    compactionEntry: { summary: "Earlier review: https://github.com/acme/upstream/pull/42: Prevent duplicate uploads" },
+  }, ctx)
+  assert.equal(sessionManager.getSessionName(), "Add invoice exports — accounting")
+
+  await sessionManager.setSessionName("Add CSV export for invoices", "auto", "replan")
+
+  // Assert
+  assert.equal(sessionManager.getSessionName(), "Add CSV export for invoices")
+
+  await harness.commands.get("retitle").handler("", ctx)
+  assert.equal(sessionManager.getSessionName(), "Add invoice exports — accounting")
+})
+
 test("when a manual title replaces an accepted auto title, skip title history scans on completed turns", async () => {
   // Arrange
   const sessionManager = createAccountingSession()

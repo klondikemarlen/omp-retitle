@@ -9,17 +9,24 @@ const SHORT_WORK_REFERENCE = /(?:\b(issue|PR|pull request)\s*)?#(\d+)\b/gi
 // Review handoffs list a checkout and revision where a ticket subject would normally appear.
 const CHECKOUT_REVISION = /^(?:`[^`]*\/[^`]*`|[^\s,`]*\/[^\s,`]+),\s*head\s+`?[0-9a-f]{7,64}\b/i
 
-export function selectWorkEvidence(entries) {
+export function selectWorkEvidence(entries, repository) {
   const evidence = []
-  const userEvidence = []
+  let latestExplicitWork
   let latestUserEvidenceStart = 0
+  let taskStart = 0
 
-  for (const entry of entries) {
+  for (const [entryIndex, entry] of entries.entries()) {
     const lines = workEvidenceLines(entry)
     if (!lines) continue
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
+      if (repository && latestExplicitWork?.repository && latestExplicitWork.repository !== repository &&
+        requestsCheckoutWork(lines)) {
+        taskStart = entryIndex
+        evidence.length = 0
+        latestExplicitWork = undefined
+      }
       latestUserEvidenceStart = evidence.length
     }
 
@@ -28,14 +35,18 @@ export function selectWorkEvidence(entries) {
       const reference = findWorkReference(line)
       if (!reference) continue
 
+      // After a checkout switch, inferred work must have fresh, repository-scoped evidence.
+      if (taskStart && !latestExplicitWork && !isUserMessage &&
+        (entry.type === "compaction" || reference.repository !== repository)) continue
+
       const item = compactEvidence(line, adjacentDescription(lines, index), reference)
       evidence.push(item)
-      if (isUserMessage) userEvidence.push(item)
+      if (isUserMessage) latestExplicitWork = item
     }
   }
 
   // Keep the latest explicit user reference even when later tool output is noisy.
-  const selected = userEvidence.at(-1) ?? evidence.at(-1)
+  const selected = latestExplicitWork ?? evidence.at(-1)
   if (selected) {
     const subjectIndex = evidence.findLastIndex((item) => item.reference === selected.reference && item.subject)
     selected.subject = evidence[subjectIndex]?.subject ?? ""
@@ -44,7 +55,16 @@ export function selectWorkEvidence(entries) {
 
   const otherTexts = evidence.filter((item) => item !== selected).map((item) => item.text)
   const recentTexts = getRecentUniqueText(otherTexts, MAX_WORK_EVIDENCE - 1)
-  return [...recentTexts.map((text) => evidence.findLast((item) => item.text === text)), selected].filter(Boolean)
+  const workEvidence = [...recentTexts.map((text) => evidence.findLast((item) => item.text === text)), selected].filter(Boolean)
+  return { workEvidence, taskStart }
+}
+
+function requestsCheckoutWork(lines) {
+  if (lines.some((line) => findWorkReference(line))) return false
+
+  const request = lines.find((line) => line.trim())?.trim() ?? ""
+  return /^(?:(?:now|please|can you|could you)[, ]+)*(?:add|build|fix|implement|investigate|update|work on)\b/i.test(request) &&
+    /\b(?:this|our) (?:checkout|codebase|plugin|project|repo(?:sitory)?)\b/i.test(request)
 }
 
 function workEvidenceLines(entry) {
