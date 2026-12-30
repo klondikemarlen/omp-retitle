@@ -79,7 +79,10 @@ function getCheckoutRequest(lines) {
 function matchesCheckoutTask(taskTerms, line, match) {
   if (taskTerms.size < 2) return false
 
+  const beforeLink = line.slice(0, match.index)
   const afterLink = line.slice(match.index + match[0].length)
+  if (findWorkReference(beforeLink) || findWorkReference(afterLink)) return false
+
   const title = explicitWorkSubject(afterLink) || normalizeContextText(afterLink, MAX_USER_CONTEXT_LENGTH)
   const candidateTerms = titleTerms(title)
   let sharedTerms = 0

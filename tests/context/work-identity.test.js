@@ -182,6 +182,7 @@ test("when the user returns to checkout work after an upstream review, use the n
     userMessage("Add invoice exports to this plugin"),
     { type: "message", message: { role: "assistant", content: "Found https://github.com/acme/ledger/issues/48: Export invoices" } },
     { type: "message", message: { role: "toolResult", content: "Backlog: https://github.com/acme/ledger/issues/99: Fix invoice rounding" } },
+    { type: "message", message: { role: "assistant", content: "See https://github.com/acme/ledger/issues/99 and #48: Export invoices" } },
     { type: "compaction", summary: "Earlier review https://github.com/acme/upstream/pull/42" },
   ]) }
 
