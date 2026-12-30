@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.8
+
+### Fixed
+
+- After returning to checkout work, Retitle leaves the title unnumbered rather than using an unrelated local issue or its subject.
+
 ## 0.24.7
 
 ### Fixed
