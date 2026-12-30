@@ -13,7 +13,7 @@ const CHECKOUT_TARGET = /\b(?:this|our) (?:checkout|codebase|plugin|project|repo
 const GENERIC_TERMS = new Set(["add", "build", "fix", "implement", "investigate", "update",
   "support", "issue", "feature", "task", "with", "from", "into", "that", "this", "should", "there"])
 
-export function selectWorkEvidence(entries, repository) {
+export function selectWorkEvidence(entries, canonicalCheckoutName) {
   const evidence = []
   let latestExplicitWork
   let latestUserEvidenceStart = 0
@@ -26,8 +26,9 @@ export function selectWorkEvidence(entries, repository) {
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
-      const isUpstreamWork = latestExplicitWork?.repository && latestExplicitWork.repository !== repository
-      if (repository && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
+      const explicitRepositoryName = latestExplicitWork?.canonicalRepositoryName
+      const isUpstreamWork = explicitRepositoryName && explicitRepositoryName !== canonicalCheckoutName
+      if (canonicalCheckoutName && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
         const checkoutRequest = getCheckoutRequest(lines)
         if (checkoutRequest) {
           const requestTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
@@ -49,7 +50,7 @@ export function selectWorkEvidence(entries, repository) {
 
       // A checkout match establishes location, not task relevance.
       if (checkoutTaskTerms && !latestExplicitWork && !isUserMessage &&
-        (entry.type === "compaction" || reference.repository !== repository ||
+        (entry.type === "compaction" || reference.canonicalRepositoryName !== canonicalCheckoutName ||
           !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) {
         continue
       }
@@ -60,7 +61,7 @@ export function selectWorkEvidence(entries, repository) {
     }
   }
 
-  const selected = latestExplicitWork ?? selectInferredWork(evidence, repository)
+  const selected = latestExplicitWork ?? selectInferredWork(evidence, canonicalCheckoutName)
   if (!selected) return { workEvidence: [], taskStart }
 
   const subjectIndex = evidence.findLastIndex((item) =>
@@ -81,9 +82,9 @@ export function selectWorkEvidence(entries, repository) {
   return { workEvidence, taskStart }
 }
 
-function selectInferredWork(evidence, repository) {
-  if (repository) {
-    const checkoutWork = evidence.findLast((item) => item.repository === repository)
+function selectInferredWork(evidence, canonicalCheckoutName) {
+  if (canonicalCheckoutName) {
+    const checkoutWork = evidence.findLast((item) => item.canonicalRepositoryName === canonicalCheckoutName)
     if (checkoutWork) return checkoutWork
   }
 
@@ -94,7 +95,9 @@ function selectInferredWork(evidence, repository) {
 }
 
 function sharesWorkScope(item, selected) {
-  if (selected.repositorySlug) return item.repositorySlug === selected.repositorySlug
+  if (selected.canonicalRepositorySlug) {
+    return item.canonicalRepositorySlug === selected.canonicalRepositorySlug
+  }
 
   return item.reference === selected.reference
 }
@@ -212,13 +215,15 @@ function findWorkReference(line) {
 function describeGithubReference(match) {
   const [, owner, repository, kind, number] = match
   const displayRepository = `${owner}/${repository}`
+  const canonicalRepositoryName = repository.toLowerCase()
+  const canonicalRepositorySlug = displayRepository.toLowerCase()
   let shortReference = `#${number}`
   if (kind === "pull") shortReference = `PR#${number}`
 
   return {
     match,
-    repository: repository.toLowerCase(),
-    repositorySlug: displayRepository.toLowerCase(),
+    canonicalRepositoryName,
+    canonicalRepositorySlug,
     shortReference,
     reference: `${displayRepository} ${shortReference}`,
   }
@@ -255,15 +260,16 @@ function adjacentDescription(lines, index) {
   })?.trim() ?? ""
 }
 
-function compactEvidence(line, description, { match, reference, repository, repositorySlug, shortReference }) {
+function compactEvidence(line, description, workReference) {
+  const { match, reference, canonicalRepositoryName, canonicalRepositorySlug, shortReference } = workReference
   const before = line.slice(Math.max(0, match.index - 35), match.index)
   const after = line.slice(match.index + match[0].length)
   const details = `${after} ${description} ${before}`
 
   return {
     reference,
-    repository,
-    repositorySlug,
+    canonicalRepositoryName,
+    canonicalRepositorySlug,
     shortReference,
     subject: explicitWorkSubject(after),
     text: normalizeContextText(`${reference}: ${details}`, MAX_WORK_EVIDENCE_LENGTH),

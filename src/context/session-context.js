@@ -11,11 +11,11 @@ export function buildSessionTitleContext(event, extensionContext) {
   const sessionManager = extensionContext?.sessionManager
   const entries = sessionEntries(sessionManager)
   const repository = repositoryIdentity(extensionContext, sessionManager)
-  const repositoryName = repository.toLowerCase()
+  const canonicalCheckoutName = repository.toLowerCase()
   const { workEvidence, taskStart } = selectWorkEvidence([
     ...entries,
     event?.compactionEntry && { ...event.compactionEntry, type: "compaction" },
-  ], repositoryName)
+  ], canonicalCheckoutName)
   const taskEntries = taskStart ? entries.slice(taskStart) : entries
   const originalTask = firstUserMessage(taskEntries)
   const userContext = recentUniqueUserContext(taskEntries)
@@ -30,7 +30,7 @@ export function buildSessionTitleContext(event, extensionContext) {
   return {
     input: titlePrompt(repository, workEvidence.map((item) => item.text), originalTask, userContext, summaries),
     repository,
-    reference: titleReference(selectedWork, repositoryName),
+    reference: titleReference(selectedWork, canonicalCheckoutName),
     originalTask,
     subject,
     subjectPrecedesLatestUserMessage,
@@ -42,9 +42,9 @@ export function getCompactionSummary(entry) {
     normalizeContextText(entry?.summary, MAX_COMPACTION_SUMMARY_LENGTH)
 }
 
-function titleReference(evidence, repository) {
+function titleReference(evidence, canonicalCheckoutName) {
   if (!evidence) return ""
-  if (evidence.repository === repository) return evidence.shortReference
+  if (evidence.canonicalRepositoryName === canonicalCheckoutName) return evidence.shortReference
 
   return evidence.reference
 }
