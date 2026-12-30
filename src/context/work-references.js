@@ -50,7 +50,9 @@ export function selectWorkEvidence(entries, repository) {
       // A checkout match establishes location, not task relevance.
       if (checkoutTaskTerms && !latestExplicitWork && !isUserMessage &&
         (entry.type === "compaction" || reference.repository !== repository ||
-          !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) continue
+          !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) {
+        continue
+      }
 
       const item = compactEvidence(line, adjacentDescription(lines, index), reference)
       evidence.push(item)
@@ -91,7 +93,9 @@ function matchesCheckoutTask(taskTerms, line, match) {
   const candidateTerms = titleTerms(title)
   let sharedTerms = 0
   for (const term of candidateTerms) {
-    if (taskTerms.has(term)) sharedTerms += 1
+    if (taskTerms.has(term)) {
+      sharedTerms += 1
+    }
   }
 
   return sharedTerms >= 2 && sharedTerms * 2 > candidateTerms.size
@@ -109,7 +113,9 @@ function titleTerms(text) {
   const terms = new Set()
   for (const match of text.toLowerCase().matchAll(/\b[a-z]{4,}\b/g)) {
     const term = match[0].replace(/(?<=[a-z]{4})s$/, "")
-    if (!GENERIC_TERMS.has(term)) terms.add(term)
+    if (!GENERIC_TERMS.has(term)) {
+      terms.add(term)
+    }
   }
 
   return terms
