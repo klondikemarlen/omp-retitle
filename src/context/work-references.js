@@ -26,13 +26,17 @@ export function selectWorkEvidence(entries, repository) {
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
-      if (repository && latestExplicitWork?.repository && latestExplicitWork.repository !== repository) {
+      const isUpstreamWork = latestExplicitWork?.repository && latestExplicitWork.repository !== repository
+      if (repository && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
         const checkoutRequest = getCheckoutRequest(lines)
         if (checkoutRequest) {
-          taskStart = entryIndex
-          checkoutTaskTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
-          evidence.length = 0
-          latestExplicitWork = undefined
+          const requestTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
+          if (!checkoutTaskTerms || isUpstreamWork || !sameTerms(checkoutTaskTerms, requestTerms)) {
+            taskStart = entryIndex
+            checkoutTaskTerms = requestTerms
+            evidence.length = 0
+            latestExplicitWork = undefined
+          }
         }
       }
       latestUserEvidenceStart = evidence.length
@@ -91,6 +95,14 @@ function matchesCheckoutTask(taskTerms, line, match) {
   }
 
   return sharedTerms >= 2 && sharedTerms * 2 > candidateTerms.size
+}
+
+function sameTerms(left, right) {
+  if (left.size !== right.size) return false
+  for (const term of left) {
+    if (!right.has(term)) return false
+  }
+  return true
 }
 
 function titleTerms(text) {

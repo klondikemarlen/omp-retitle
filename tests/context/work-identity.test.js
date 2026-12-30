@@ -212,6 +212,25 @@ test("when checkout work has only an unrelated local ticket, do not attach its r
   assert.doesNotMatch(context.input, /#99|Fix payroll/)
 })
 
+test("when a second unnumbered checkout task starts, infer its own ticket instead of the previous one", () => {
+  // Arrange
+  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+    userMessage("Review https://github.com/acme/upstream/pull/42"),
+    userMessage("Add invoice exports to this plugin"),
+    { type: "message", message: { role: "assistant", content: "Found https://github.com/acme/ledger/issues/48: Export invoices" } },
+    userMessage("Implement payroll reconciliation in this plugin"),
+    { type: "message", message: { role: "toolResult", content: "Found https://github.com/acme/ledger/issues/56: Payroll reconciliation totals" } },
+  ]) }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "#56: Payroll reconciliation totals — ledger")
+  assert.doesNotMatch(context.input, /#48|Export invoices/)
+})
+
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
   const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([
