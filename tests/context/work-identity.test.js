@@ -234,12 +234,13 @@ test("when a second unnumbered checkout task starts, infer its own ticket instea
 test("when authorization and peer messages mention other tickets, retain the checkout PR", () => {
   // Arrange
   const authorization = JSON.stringify({ html: "<form><p>Authorize https://github.com/acme/other/issues/2317</p></form>" })
-  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+  const branchContext = contextFor([
     userMessage("Investigate delayed progress reports"),
     { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
     userMessage(`Call the ask tool now with this exact payload: ${authorization}. If approved, retry exactly the blocked GitHub issue update; otherwise stop.`),
     { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
-  ]) }
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
 
   // Act
   const context = buildSessionTitleContext({}, ctx)
@@ -266,11 +267,12 @@ test("when a boundary guard sends authorization text, leave it out of the genera
 
 test("when unqualified ticket mentions disagree, keep the title unnumbered", () => {
   // Arrange
-  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+  const branchContext = contextFor([
     userMessage("Investigate delayed progress reports"),
     { type: "message", message: { role: "toolResult", content: "Progress report issue #575: Show per-rule progress" } },
     { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
-  ]) }
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
 
   // Act
   const context = buildSessionTitleContext({}, ctx)
@@ -283,11 +285,12 @@ test("when unqualified ticket mentions disagree, keep the title unnumbered", () 
 
 test("when the user explicitly switches to a different repository, keep the requested reference", () => {
   // Arrange
-  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+  const branchContext = contextFor([
     userMessage("Investigate delayed progress reports"),
     { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
     userMessage("Now review https://github.com/acme/other/issues/2317: Validate model settings"),
-  ]) }
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
 
   // Act
   const context = buildSessionTitleContext({}, ctx)
@@ -299,11 +302,12 @@ test("when the user explicitly switches to a different repository, keep the requ
 
 test("when inferred GitHub links differ only in repository casing, retain the ticket and its subject", () => {
   // Arrange
-  const ctx = { cwd: "/workspace/ledger", ...contextFor([
+  const branchContext = contextFor([
     userMessage("Investigate reconciliation gaps"),
     { type: "message", message: { role: "assistant", content: "Found https://github.com/Acme/Other/issues/17: Reconcile missing entries" } },
     { type: "message", message: { role: "toolResult", content: "Reviewed https://github.com/acme/other/issues/17" } },
-  ]) }
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
 
   // Act
   const context = buildSessionTitleContext({}, ctx)
@@ -315,9 +319,10 @@ test("when inferred GitHub links differ only in repository casing, retain the ti
 
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
-  const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([
+  const branchContext = contextFor([
     userMessage("Review https://github.com/acme/OMP-Verifier/issues/150"),
-  ]) }
+  ])
+  const ctx = { cwd: "/workspace/omp-verifier", ...branchContext }
   const context = buildSessionTitleContext({}, ctx)
 
   // Act
