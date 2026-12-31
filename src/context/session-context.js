@@ -1,4 +1,6 @@
-import { normalizeContextText, getRecentUniqueText, getTitleMessageText } from "./context-text.js"
+import { normalizeContextText, getRecentUniqueText } from "./context-text.js"
+import { resolveTitleTaskScope } from "./task-scope.js"
+import { getTitleMessageText } from "./title-message.js"
 import { selectWorkEvidence } from "./work-references.js"
 
 const MAX_COMPACTION_HISTORY = 5
@@ -12,11 +14,14 @@ export function buildSessionTitleContext(event, extensionContext) {
   const entries = sessionEntries(sessionManager)
   const repository = repositoryIdentity(extensionContext, sessionManager)
   const canonicalCheckoutName = repository.toLowerCase()
-  const { workEvidence, taskStart } = selectWorkEvidence([
-    ...entries,
-    event?.compactionEntry && { ...event.compactionEntry, type: "compaction" },
-  ], canonicalCheckoutName)
+  const { taskStart, matchesCheckoutDescription } = resolveTitleTaskScope(entries, canonicalCheckoutName)
   const taskEntries = taskStart ? entries.slice(taskStart) : entries
+  let evidenceEntries = taskEntries
+  if (event?.compactionEntry) {
+    evidenceEntries = [...taskEntries, { ...event.compactionEntry, type: "compaction" }]
+  }
+
+  const workEvidence = selectWorkEvidence(evidenceEntries, { canonicalCheckoutName, matchesCheckoutDescription })
   const originalTask = firstUserMessage(taskEntries)
   const userContext = recentUniqueUserContext(taskEntries)
   const summaries = recentUniqueCompactionSummaries(taskEntries, event?.compactionEntry)

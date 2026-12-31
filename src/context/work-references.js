@@ -1,4 +1,5 @@
-import { getTitleMessageText, getRecentUniqueText, normalizeContextText, withoutFileCitations } from "./context-text.js"
+import { getRecentUniqueText, normalizeContextText, withoutFileCitations } from "./context-text.js"
+import { getTitleMessageText } from "./title-message.js"
 
 const MAX_USER_CONTEXT_LENGTH = 120
 const MAX_WORK_EVIDENCE = 3
@@ -8,38 +9,18 @@ const JIRA_REFERENCE = /\b[A-Z][A-Z0-9]+-\d+\b/
 const SHORT_WORK_REFERENCE = /(?:\b(issue|PR|pull request)\s*)?#(\d+)\b/gi
 // Review handoffs list a checkout and revision where a ticket subject would normally appear.
 const CHECKOUT_REVISION = /^(?:`[^`]*\/[^`]*`|[^\s,`]*\/[^\s,`]+),\s*head\s+`?[0-9a-f]{7,64}\b/i
-const CHECKOUT_ACTION = /^(?:(?:now|please|can you|could you)[, ]+)*(?:add|build|fix|implement|investigate|update|work on)\b/i
-const CHECKOUT_TARGET = /\b(?:this|our) (?:checkout|codebase|plugin|project|repo(?:sitory)?)\b/i
-const GENERIC_TERMS = new Set(["add", "build", "fix", "implement", "investigate", "update",
-  "support", "issue", "feature", "task", "with", "from", "into", "that", "this", "should", "there"])
 
-export function selectWorkEvidence(entries, canonicalCheckoutName) {
+export function selectWorkEvidence(entries, { canonicalCheckoutName, matchesCheckoutDescription }) {
   const evidence = []
   let latestExplicitWork
   let latestUserEvidenceStart = 0
-  let taskStart = 0
-  let checkoutTaskTerms
 
-  for (const [entryIndex, entry] of entries.entries()) {
+  for (const entry of entries) {
     const lines = workEvidenceLines(entry)
     if (!lines) continue
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
-      const explicitRepositoryName = latestExplicitWork?.canonicalRepositoryName
-      const isUpstreamWork = explicitRepositoryName && explicitRepositoryName !== canonicalCheckoutName
-      if (canonicalCheckoutName && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
-        const checkoutRequest = getCheckoutRequest(lines)
-        if (checkoutRequest) {
-          const requestTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
-          if (!checkoutTaskTerms || isUpstreamWork || !sameTerms(checkoutTaskTerms, requestTerms)) {
-            taskStart = entryIndex
-            checkoutTaskTerms = requestTerms
-            evidence.length = 0
-            latestExplicitWork = undefined
-          }
-        }
-      }
       latestUserEvidenceStart = evidence.length
     }
 
@@ -49,9 +30,9 @@ export function selectWorkEvidence(entries, canonicalCheckoutName) {
       if (!reference) continue
 
       // A checkout match establishes location, not task relevance.
-      if (checkoutTaskTerms && !latestExplicitWork && !isUserMessage &&
+      if (matchesCheckoutDescription && !latestExplicitWork && !isUserMessage &&
         (entry.type === "compaction" || reference.canonicalRepositoryName !== canonicalCheckoutName ||
-          !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) {
+          !matchesCheckoutEvidence(line, reference.match, matchesCheckoutDescription))) {
         continue
       }
 
@@ -62,7 +43,7 @@ export function selectWorkEvidence(entries, canonicalCheckoutName) {
   }
 
   const selected = latestExplicitWork ?? selectInferredWork(evidence, canonicalCheckoutName)
-  if (!selected) return { workEvidence: [], taskStart }
+  if (!selected) return []
 
   const subjectIndex = evidence.findLastIndex((item) =>
     item.subject && item.shortReference === selected.shortReference && sharesWorkScope(item, selected))
@@ -79,7 +60,7 @@ export function selectWorkEvidence(entries, canonicalCheckoutName) {
   const workEvidence = recentTexts.map((text) => relatedEvidence.findLast((item) => item.text === text))
   workEvidence.push(selected)
 
-  return { workEvidence, taskStart }
+  return workEvidence
 }
 
 function selectInferredWork(evidence, canonicalCheckoutName) {
@@ -102,51 +83,13 @@ function sharesWorkScope(item, selected) {
   return item.reference === selected.reference
 }
 
-function getCheckoutRequest(lines) {
-  const request = lines.find((line) => line.trim())?.trim() ?? ""
-  if (!CHECKOUT_ACTION.test(request) || !CHECKOUT_TARGET.test(request)) return ""
-  if (lines.some((line) => findWorkReference(line))) return ""
-
-  return request
-}
-
-function matchesCheckoutTask(taskTerms, line, match) {
-  if (taskTerms.size < 2) return false
-
+function matchesCheckoutEvidence(line, match, matchesCheckoutDescription) {
   const beforeLink = line.slice(0, match.index)
   const afterLink = line.slice(match.index + match[0].length)
   if (findWorkReference(beforeLink) || findWorkReference(afterLink)) return false
 
-  const title = explicitWorkSubject(afterLink) || normalizeContextText(afterLink, MAX_USER_CONTEXT_LENGTH)
-  const candidateTerms = titleTerms(title)
-  let sharedTerms = 0
-  for (const term of candidateTerms) {
-    if (taskTerms.has(term)) {
-      sharedTerms += 1
-    }
-  }
-
-  return sharedTerms >= 2 && sharedTerms * 2 > candidateTerms.size
-}
-
-function sameTerms(left, right) {
-  if (left.size !== right.size) return false
-  for (const term of left) {
-    if (!right.has(term)) return false
-  }
-  return true
-}
-
-function titleTerms(text) {
-  const terms = new Set()
-  for (const match of text.toLowerCase().matchAll(/\b[a-z]{4,}\b/g)) {
-    const term = match[0].replace(/(?<=[a-z]{4})s$/, "")
-    if (!GENERIC_TERMS.has(term)) {
-      terms.add(term)
-    }
-  }
-
-  return terms
+  const description = explicitWorkSubject(afterLink) || normalizeContextText(afterLink, MAX_USER_CONTEXT_LENGTH)
+  return matchesCheckoutDescription(description)
 }
 
 function workEvidenceLines(entry) {
@@ -193,7 +136,7 @@ function workEvidenceText(entry) {
   return getTitleMessageText(entry.message)
 }
 
-function findWorkReference(line) {
+export function findWorkReference(line) {
   const githubMatch = line.match(GITHUB_WORK_REFERENCE)
   if (githubMatch) return describeGithubReference(githubMatch)
 
