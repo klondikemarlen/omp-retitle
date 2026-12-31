@@ -13,7 +13,9 @@ Manual-only mode disables plugin generation on completed runs and compaction, no
 | `index.js` | Stable OMP entry point; delegates registration to `src/extension.js`. |
 | `src/extension.js` | Registers events and the `/retitle` command; dispatches to retitling operations. |
 | `src/context/session-context.js` | Assembles bounded selected-branch input and repository/task identity. |
-| `src/context/work-references.js` | Recognizes and selects ticket/PR evidence and explicit subjects. |
+| `src/context/task-scope.js` | Resolves the active checkout task boundary and its description-matching rule. |
+| `src/context/work-references.js` | Recognizes and ranks ticket/PR evidence within the active task. |
+| `src/context/title-message.js` | Decides which message text is eligible for title context. |
 | `src/context/context-text.js` | Extracts text, normalizes bounded prose, and retains recent unique values. |
 | `src/context/title-format.js` | Validates fixed format fields, bounds grounded request excerpts, and composes titles without runtime dependencies. |
 | `src/retitling/session-retitler.js` | Owns session lifecycle, automatic refresh eligibility, and observer cleanup. |

@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.24.10
+
+### Changed
+
+- Clarify when Retitle keeps or omits an inferred ticket prefix. Title selection behavior is unchanged.
+
 ## 0.24.9
 
 ### Fixed
 
-- Automated repository-boundary authorization replays no longer choose a title ticket. When inferring a ticket, Retitle prefers checkout-linked evidence over unrelated peer mentions and omits the prefix when the remaining references conflict.
+- Automated repository-boundary authorization replays no longer choose a title ticket. Retitle prefers checkout-linked evidence over unrelated peer mentions. Without a checkout match, several links to one GitHub repository can still yield the latest ticket's prefix; conflicting repository scopes or different unqualified identifiers leave it unnumbered.
 
 ## 0.24.8
 
