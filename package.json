@@ -1,6 +1,6 @@
 {
   "name": "omp-retitle",
-  "version": "0.24.9",
+  "version": "0.24.10",
   "description": "Intelligent OMP session title management over time.",
   "type": "module",
   "license": "MIT",

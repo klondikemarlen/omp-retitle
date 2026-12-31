@@ -33,13 +33,16 @@ user only pasted a link. This does not fetch Jira/GitHub metadata.
 The latest explicit user reference takes priority. Automated authorization
 replays from the repository boundary guard do not count as task selections.
 When inferring a ticket from the conversation, Retitle prefers checkout-linked
-references and leaves the title unnumbered when the remaining references
-conflict. When a new request clearly targets work in this checkout after an
-explicit GitHub reference elsewhere, Retitle leaves the old reference behind
-and uses a new local reference only
-when the current task provides evidence for one. Cross-repository GitHub
-references retain their owner/repository. Ticket and repository placement is composed locally,
-so it does not depend on the title model remembering identifiers. Attachment
+references. Without a checkout match, several links to one GitHub repository
+can still yield the latest ticket's prefix. Retitle leaves the title unnumbered
+if inferred candidates name different repositories, mix repository links with
+unqualified references, or point to different unqualified tickets.
+
+When a new request clearly targets work in this checkout after an explicit
+GitHub reference elsewhere, Retitle leaves the old reference behind and uses a
+new local reference only when the current task provides evidence for one.
+Cross-repository GitHub references retain their owner/repository. Retitle adds
+these identifiers without relying on the title model to remember them. Attachment
 indices such as `Image #1` or `Screenshot #2` are not ticket references.
 
 With the default policy, when a reference supplies an explicit `KEY: subject` or `#number: subject`, the

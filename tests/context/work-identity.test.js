@@ -138,8 +138,8 @@ test("when selected work switches tickets, exclude references from an abandoned 
   const { input } = buildSessionTitleContext({}, ctx)
 
   // Assert
-  assert.match(input, /issues\/202/)
-  assert.doesNotMatch(input, /issues\/101/)
+  assert.match(input, /Relevant issue or PR:\n- acme\/bank #202\b/)
+  assert.doesNotMatch(input, /acme\/bank #101\b/)
 })
 
 test("when a Jira key is present, retain the key and adjacent task description", () => {
