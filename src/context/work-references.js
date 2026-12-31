@@ -1,4 +1,4 @@
-import { getMessageText, getRecentUniqueText, normalizeContextText, withoutFileCitations } from "./context-text.js"
+import { getTitleMessageText, getRecentUniqueText, normalizeContextText, withoutFileCitations } from "./context-text.js"
 
 const MAX_USER_CONTEXT_LENGTH = 120
 const MAX_WORK_EVIDENCE = 3
@@ -13,7 +13,7 @@ const CHECKOUT_TARGET = /\b(?:this|our) (?:checkout|codebase|plugin|project|repo
 const GENERIC_TERMS = new Set(["add", "build", "fix", "implement", "investigate", "update",
   "support", "issue", "feature", "task", "with", "from", "into", "that", "this", "should", "there"])
 
-export function selectWorkEvidence(entries, repository) {
+export function selectWorkEvidence(entries, canonicalCheckoutName) {
   const evidence = []
   let latestExplicitWork
   let latestUserEvidenceStart = 0
@@ -26,8 +26,9 @@ export function selectWorkEvidence(entries, repository) {
 
     const isUserMessage = entry.message?.role === "user"
     if (isUserMessage && lines.some((line) => line.trim())) {
-      const isUpstreamWork = latestExplicitWork?.repository && latestExplicitWork.repository !== repository
-      if (repository && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
+      const explicitRepositoryName = latestExplicitWork?.canonicalRepositoryName
+      const isUpstreamWork = explicitRepositoryName && explicitRepositoryName !== canonicalCheckoutName
+      if (canonicalCheckoutName && (isUpstreamWork || (checkoutTaskTerms && !latestExplicitWork))) {
         const checkoutRequest = getCheckoutRequest(lines)
         if (checkoutRequest) {
           const requestTerms = titleTerms(checkoutRequest.replace(CHECKOUT_ACTION, "").replace(CHECKOUT_TARGET, ""))
@@ -49,7 +50,7 @@ export function selectWorkEvidence(entries, repository) {
 
       // A checkout match establishes location, not task relevance.
       if (checkoutTaskTerms && !latestExplicitWork && !isUserMessage &&
-        (entry.type === "compaction" || reference.repository !== repository ||
+        (entry.type === "compaction" || reference.canonicalRepositoryName !== canonicalCheckoutName ||
           !matchesCheckoutTask(checkoutTaskTerms, line, reference.match))) {
         continue
       }
@@ -60,18 +61,45 @@ export function selectWorkEvidence(entries, repository) {
     }
   }
 
-  // Keep the latest explicit user reference even when later tool output is noisy.
-  const selected = latestExplicitWork ?? evidence.at(-1)
-  if (selected) {
-    const subjectIndex = evidence.findLastIndex((item) => item.reference === selected.reference && item.subject)
-    selected.subject = evidence[subjectIndex]?.subject ?? ""
-    selected.subjectPrecedesLatestUserMessage = subjectIndex >= 0 && subjectIndex < latestUserEvidenceStart
+  const selected = latestExplicitWork ?? selectInferredWork(evidence, canonicalCheckoutName)
+  if (!selected) return { workEvidence: [], taskStart }
+
+  const subjectIndex = evidence.findLastIndex((item) =>
+    item.subject && item.shortReference === selected.shortReference && sharesWorkScope(item, selected))
+  selected.subject = evidence[subjectIndex]?.subject ?? ""
+  selected.subjectPrecedesLatestUserMessage = subjectIndex >= 0 && subjectIndex < latestUserEvidenceStart
+
+  let relatedEvidence = evidence
+  if (!latestExplicitWork) {
+    relatedEvidence = evidence.filter((item) => sharesWorkScope(item, selected))
   }
 
-  const otherTexts = evidence.filter((item) => item !== selected).map((item) => item.text)
+  const otherTexts = relatedEvidence.filter((item) => item !== selected).map((item) => item.text)
   const recentTexts = getRecentUniqueText(otherTexts, MAX_WORK_EVIDENCE - 1)
-  const workEvidence = [...recentTexts.map((text) => evidence.findLast((item) => item.text === text)), selected].filter(Boolean)
+  const workEvidence = recentTexts.map((text) => relatedEvidence.findLast((item) => item.text === text))
+  workEvidence.push(selected)
+
   return { workEvidence, taskStart }
+}
+
+function selectInferredWork(evidence, canonicalCheckoutName) {
+  if (canonicalCheckoutName) {
+    const checkoutWork = evidence.findLast((item) => item.canonicalRepositoryName === canonicalCheckoutName)
+    if (checkoutWork) return checkoutWork
+  }
+
+  const latest = evidence.at(-1)
+  if (latest && evidence.every((item) => sharesWorkScope(item, latest))) return latest
+
+  return undefined
+}
+
+function sharesWorkScope(item, selected) {
+  if (selected.canonicalRepositorySlug) {
+    return item.canonicalRepositorySlug === selected.canonicalRepositorySlug
+  }
+
+  return item.reference === selected.reference
 }
 
 function getCheckoutRequest(lines) {
@@ -162,7 +190,7 @@ function workEvidenceText(entry) {
   const role = entry?.message?.role
   if (!["user", "assistant", "toolResult"].includes(role)) return ""
 
-  return getMessageText(entry.message)
+  return getTitleMessageText(entry.message)
 }
 
 function findWorkReference(line) {
@@ -186,14 +214,18 @@ function findWorkReference(line) {
 
 function describeGithubReference(match) {
   const [, owner, repository, kind, number] = match
+  const displayRepository = `${owner}/${repository}`
+  const canonicalRepositoryName = repository.toLowerCase()
+  const canonicalRepositorySlug = displayRepository.toLowerCase()
   let shortReference = `#${number}`
   if (kind === "pull") shortReference = `PR#${number}`
 
   return {
     match,
-    repository,
+    canonicalRepositoryName,
+    canonicalRepositorySlug,
     shortReference,
-    reference: `${owner}/${repository} ${shortReference}`,
+    reference: `${displayRepository} ${shortReference}`,
   }
 }
 
@@ -228,14 +260,16 @@ function adjacentDescription(lines, index) {
   })?.trim() ?? ""
 }
 
-function compactEvidence(line, description, { match, reference, repository, shortReference }) {
+function compactEvidence(line, description, workReference) {
+  const { match, reference, canonicalRepositoryName, canonicalRepositorySlug, shortReference } = workReference
   const before = line.slice(Math.max(0, match.index - 35), match.index)
   const after = line.slice(match.index + match[0].length)
   const details = `${after} ${description} ${before}`
 
   return {
     reference,
-    repository,
+    canonicalRepositoryName,
+    canonicalRepositorySlug,
     shortReference,
     subject: explicitWorkSubject(after),
     text: normalizeContextText(`${reference}: ${details}`, MAX_WORK_EVIDENCE_LENGTH),

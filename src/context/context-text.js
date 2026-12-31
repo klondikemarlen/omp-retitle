@@ -2,6 +2,7 @@ const MAX_USER_CONTEXT_LENGTH = 120
 
 // A linked file and line range locates review evidence; its label is not a task.
 const FILE_LINE_LINK = /\[`?[^[\]\n`]+:\d+(?:[-–]\d+)?`?\]\([^\s)]*\)?/g
+const AUTHORIZATION_REPLAY = /^Call the ask tool now with this exact payload: (\{.*\})\. If approved, retry exactly the blocked [^\r\n]+; otherwise stop\.$/
 
 export function withoutFileCitations(text) {
   const prose = text.replace(FILE_LINE_LINK, " ")
@@ -25,7 +26,26 @@ export function getRecentUniqueText(values, limit) {
   return result
 }
 
-export function getMessageText(message) {
+export function getTitleMessageText(message) {
+  const text = getMessageText(message)
+  if (message?.role === "user" && isAuthorizationReplay(text)) return ""
+
+  return text
+}
+
+function isAuthorizationReplay(text) {
+  // The boundary guard delivers this operational handoff as user-role steering.
+  const replay = text.match(AUTHORIZATION_REPLAY)
+  if (!replay) return false
+
+  try {
+    return typeof JSON.parse(replay[1])?.html === "string"
+  } catch {
+    return false
+  }
+}
+
+function getMessageText(message) {
   const content = message?.content
 
   if (typeof content === "string") return content

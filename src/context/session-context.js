@@ -1,4 +1,4 @@
-import { normalizeContextText, getRecentUniqueText, getMessageText } from "./context-text.js"
+import { normalizeContextText, getRecentUniqueText, getTitleMessageText } from "./context-text.js"
 import { selectWorkEvidence } from "./work-references.js"
 
 const MAX_COMPACTION_HISTORY = 5
@@ -11,10 +11,11 @@ export function buildSessionTitleContext(event, extensionContext) {
   const sessionManager = extensionContext?.sessionManager
   const entries = sessionEntries(sessionManager)
   const repository = repositoryIdentity(extensionContext, sessionManager)
+  const canonicalCheckoutName = repository.toLowerCase()
   const { workEvidence, taskStart } = selectWorkEvidence([
     ...entries,
     event?.compactionEntry && { ...event.compactionEntry, type: "compaction" },
-  ], repository)
+  ], canonicalCheckoutName)
   const taskEntries = taskStart ? entries.slice(taskStart) : entries
   const originalTask = firstUserMessage(taskEntries)
   const userContext = recentUniqueUserContext(taskEntries)
@@ -23,13 +24,14 @@ export function buildSessionTitleContext(event, extensionContext) {
   if (!originalTask && userContext.length === 0 && summaries.length === 0) return null
 
   const selectedWork = workEvidence.at(-1)
+  const reference = titleReference(selectedWork, canonicalCheckoutName)
   const subject = selectedWork?.subject ?? ""
   const subjectPrecedesLatestUserMessage = selectedWork?.subjectPrecedesLatestUserMessage ?? false
 
   return {
     input: titlePrompt(repository, workEvidence.map((item) => item.text), originalTask, userContext, summaries),
     repository,
-    reference: titleReference(selectedWork, repository),
+    reference,
     originalTask,
     subject,
     subjectPrecedesLatestUserMessage,
@@ -41,9 +43,9 @@ export function getCompactionSummary(entry) {
     normalizeContextText(entry?.summary, MAX_COMPACTION_SUMMARY_LENGTH)
 }
 
-function titleReference(evidence, repository) {
+function titleReference(evidence, canonicalCheckoutName) {
   if (!evidence) return ""
-  if (evidence.repository === repository) return evidence.shortReference
+  if (evidence.canonicalRepositoryName === canonicalCheckoutName) return evidence.shortReference
 
   return evidence.reference
 }
@@ -77,7 +79,7 @@ function firstUserMessage(entries) {
 function userMessageText(entry) {
   if (entry?.type !== "message" || entry?.message?.role !== "user") return ""
 
-  return normalizeContextText(getMessageText(entry.message), MAX_ORIGINAL_TASK_LENGTH)
+  return normalizeContextText(getTitleMessageText(entry.message), MAX_ORIGINAL_TASK_LENGTH)
 }
 
 function recentUniqueUserContext(entries) {
@@ -87,7 +89,7 @@ function recentUniqueUserContext(entries) {
 function userMessageContext(entry) {
   if (entry?.type !== "message" || entry?.message?.role !== "user") return ""
 
-  return normalizeContextText(getMessageText(entry.message))
+  return normalizeContextText(getTitleMessageText(entry.message))
 }
 
 function compactionSummaries(entries) {

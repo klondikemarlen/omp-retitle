@@ -231,11 +231,98 @@ test("when a second unnumbered checkout task starts, infer its own ticket instea
   assert.doesNotMatch(context.input, /#48|Export invoices/)
 })
 
+test("when authorization and peer messages mention other tickets, retain the checkout PR", () => {
+  // Arrange
+  const authorization = JSON.stringify({ html: "<form><p>Authorize https://github.com/acme/other/issues/2317</p></form>" })
+  const branchContext = contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
+    userMessage(`Call the ask tool now with this exact payload: ${authorization}. If approved, retry exactly the blocked GitHub issue update; otherwise stop.`),
+    { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}"),
+    "PR#576: Show per-rule progress — ledger")
+})
+
+test("when a boundary guard sends authorization text, leave it out of the generator input", () => {
+  // Arrange
+  const authorization = JSON.stringify({ html: "<form><p>Authorize https://github.com/acme/other/issues/64</p></form>" })
+  const ctx = contextFor([
+    userMessage(`Call the ask tool now with this exact payload: ${authorization}. If approved, retry exactly the blocked GitHub issue update; otherwise stop.`),
+    userMessage("Investigate delayed progress reports"),
+  ])
+
+  // Act
+  const { input } = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.doesNotMatch(input, /#64|issues\/64|Authorize|exact payload/)
+})
+
+test("when unqualified ticket mentions disagree, keep the title unnumbered", () => {
+  // Arrange
+  const branchContext = contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "toolResult", content: "Progress report issue #575: Show per-rule progress" } },
+    { type: "message", message: { role: "assistant", content: "No new evidence in #1401: Validate unrelated model settings" } },
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const description = context.subject || "Investigate delayed progress"
+  const title = formatSessionTitle(description, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "Investigate delayed progress — ledger")
+})
+
+test("when the user explicitly switches to a different repository, keep the requested reference", () => {
+  // Arrange
+  const branchContext = contextFor([
+    userMessage("Investigate delayed progress reports"),
+    { type: "message", message: { role: "assistant", content: "Shipped https://github.com/acme/ledger/pull/576: Show per-rule progress" } },
+    userMessage("Now review https://github.com/acme/other/issues/2317: Validate model settings"),
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+
+  // Assert
+  assert.equal(formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}"),
+    "acme/other #2317: Validate model settings — ledger")
+})
+
+test("when inferred GitHub links differ only in repository casing, retain the ticket and its subject", () => {
+  // Arrange
+  const branchContext = contextFor([
+    userMessage("Investigate reconciliation gaps"),
+    { type: "message", message: { role: "assistant", content: "Found https://github.com/Acme/Other/issues/17: Reconcile missing entries" } },
+    { type: "message", message: { role: "toolResult", content: "Reviewed https://github.com/acme/other/issues/17" } },
+  ])
+  const ctx = { cwd: "/workspace/ledger", ...branchContext }
+
+  // Act
+  const context = buildSessionTitleContext({}, ctx)
+  const title = formatSessionTitle(context.subject, context, "{prefix}{description}{suffix}")
+
+  // Assert
+  assert.equal(title, "acme/other #17: Reconcile missing entries — ledger")
+})
+
 test("when a GitHub issue belongs to the working repository, keep its compact identity", () => {
   // Arrange
-  const ctx = { cwd: "/workspace/omp-verifier", ...contextFor([
-    userMessage("Review https://github.com/acme/omp-verifier/issues/150"),
-  ]) }
+  const branchContext = contextFor([
+    userMessage("Review https://github.com/acme/OMP-Verifier/issues/150"),
+  ])
+  const ctx = { cwd: "/workspace/omp-verifier", ...branchContext }
   const context = buildSessionTitleContext({}, ctx)
 
   // Act
